@@ -8,14 +8,20 @@
 import Foundation
 import SwiftUI
 
+enum PanelMode { case player, queue, lyrics }
+
 extension FullMusicPlayerView {
     @Observable
     class ViewModel {
+        var panel: PanelMode = .player
+
+        var showingQueue: Bool { panel == .queue }
+        var showingLyrics: Bool { panel == .lyrics }
+        
         var playbackService = PlaybackService.shared
         var sliderTime: Double = 0
         var isEditing: Bool = false
         var coverDominantColor: Color = .black
-        var showingQueue: Bool = false
         
         var currentSong: Song? {
             playbackService.currentSong
@@ -108,9 +114,11 @@ extension FullMusicPlayerView {
         }
         
         func toggleQueue() {
-            withAnimation {
-                showingQueue.toggle()
-            }
+            withAnimation { panel = (panel == .queue) ? .player : .queue }
+        }
+
+        func toggleLyrics() {
+            withAnimation { panel = (panel == .lyrics) ? .player : .lyrics }
         }
         
         func shuffleQueue() {

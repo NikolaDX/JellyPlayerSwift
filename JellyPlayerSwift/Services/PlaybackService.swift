@@ -216,7 +216,7 @@ class PlaybackService {
     
     private func startCurrentTimeTimer() {
         currentTimeTimer?.invalidate()
-        currentTimeTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        currentTimeTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self, let player = self.player else { return }
             let seconds = player.currentTime().seconds
             if !seconds.isNaN && seconds.isFinite {

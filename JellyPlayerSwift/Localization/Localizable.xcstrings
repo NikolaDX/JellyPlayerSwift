@@ -8881,6 +8881,7 @@
       }
     },
     "Hide full music player" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -10629,6 +10630,9 @@
         }
       }
     },
+    "Lyrics" : {
+
+    },
     "Max" : {
       "localizations" : {
         "ar" : {
@@ -11287,6 +11291,9 @@
         }
       }
     },
+    "No lyrics found" : {
+
+    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11452,6 +11459,9 @@
           }
         }
       }
+    },
+    "Now playing" : {
+
     },
     "Off" : {
       "localizations" : {
@@ -11780,6 +11790,9 @@
           }
         }
       }
+    },
+    "Panel" : {
+
     },
     "Password" : {
       "extractionState" : "manual",
@@ -14042,6 +14055,9 @@
           }
         }
       }
+    },
+    "Queue" : {
+
     },
     "Recommendations unavailable" : {
       "localizations" : {
@@ -17672,6 +17688,7 @@
       }
     },
     "Show queue" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
