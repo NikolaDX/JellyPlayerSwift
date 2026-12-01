@@ -114,8 +114,9 @@ struct PlaylistsView: View {
     }
     
     func deleteRows(at offsets: IndexSet) {
-        for index in offsets {
-            viewModel.deletePlaylist(playlistId: viewModel.playlists[index].Id)
+        let playlistIds = offsets.map { viewModel.filteredPlaylists[$0].Id }
+        for playlistId in playlistIds {
+            viewModel.deletePlaylist(playlistId: playlistId)
         }
     }
 }

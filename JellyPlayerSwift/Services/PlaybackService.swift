@@ -90,9 +90,25 @@ class PlaybackService {
         let audioSession = AVAudioSession.sharedInstance()
         do {
             try audioSession.setCategory(.playback, mode: .default)
-            try audioSession.setActive(true)
         } catch {
             print(error.localizedDescription)
+            return
+        }
+        // Activate asynchronously so the main thread isn't blocked while the session activates.
+        if #available(iOS 27.0, *) {
+            audioSession.activate { _, error in
+                if let error {
+                    print(error.localizedDescription)
+                }
+            }
+        } else {
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try audioSession.setActive(true)
+                } catch {
+                    print(error.localizedDescription)
+                }
+            }
         }
     }
     
@@ -274,13 +290,13 @@ class PlaybackService {
             
             self.timeControlObserver = self.player?.observe(
                 \.timeControlStatus, options: [.new]
-            ) { [weak self] player, _ in
+            ) { [weak self = self] player, _ in
                 DispatchQueue.main.async {
                     self?.isBuffering = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
                 }
             }
             
-            self.playerItemStatusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
+            self.playerItemStatusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self = self] item, _ in
                 if item.status == .readyToPlay {
                     self?.updateNowPlayingInfo(song: song)
                     self?.isShuffleEnabled = true

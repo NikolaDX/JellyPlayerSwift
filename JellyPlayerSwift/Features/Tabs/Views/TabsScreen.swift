@@ -26,6 +26,7 @@ struct TabsScreen: View {
                 SearchView()
             }
         }
+        .tabViewSearchActivation(.searchTabSelection)
     }
 }
 

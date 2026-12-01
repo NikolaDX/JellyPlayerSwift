@@ -22,12 +22,13 @@ extension CreatePlaylistView {
             Task { @MainActor in
                 do {
                     try await playlistsSerivce.createPlaylist(playlistName: playlistName)
+                    await LibraryService.shared.refreshPlaylists()
                     showingSuccessMessage = true
                 } catch {
                     errorMessage = error.localizedDescription
                 }
+                isLoading = false
             }
-            self.isLoading = false
         }
     }
 }

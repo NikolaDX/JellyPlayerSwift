@@ -159,7 +159,12 @@ final class LibraryService {
     }
     
     // MARK: - PLAYLISTS
-    
+
+    func refreshPlaylists() async {
+        playlists = await playlistsService.fetchPlaylists()
+        saveCache(playlists, name: "playlists")
+    }
+
     func renamePlaylist(id: String, newName: String) {
         guard let index = playlists.firstIndex(where: { $0.Id == id }) else { return }
         playlists[index].Name = newName
