@@ -36,12 +36,8 @@ struct AppMainView: View {
     var body: some View {
         Group {
             DownloadProgressView()
-            ZStack(alignment: .bottom) {
-                TabsScreen()
-                PlayerOverlayView()
-            }
-            .ignoresSafeArea(.keyboard, edges: .bottom)
-            
+            TabsScreen()
+                .ignoresSafeArea(.keyboard, edges: .bottom)
         }
     }
 }

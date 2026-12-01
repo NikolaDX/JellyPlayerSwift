@@ -9,126 +9,115 @@ import SwiftUI
 
 struct MiniPlayerView: View {
     @State private var viewModel = ViewModel()
-    let namespace: Namespace.ID
-    
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+
     @State private var dragOffset: CGFloat = 0
-    @State private var verticalDragOffset: CGFloat = 0
-    @State private var isDragging = false
-    
+
     private let fullPlayerThreshold: CGFloat = -30
     private let miniPlayerDragLimit: CGFloat = 30
-    private let maxDownwardDrag: CGFloat = 20
-    
+
+    private var isInline: Bool {
+        placement == .inline
+    }
+
     var body: some View {
         if let song = viewModel.currentSong {
-            ZStack(alignment: .bottom) {
-                HStack {
-                    HStack {
-                        SongCover(song)
-                            .matchedGeometryEffect(id: "cover", in: namespace)
-                        VStack(alignment: .leading) {
-                            Headline(viewModel.title)
+            HStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    SongCover(song)
+                        .frame(width: isInline ? 28 : 36, height: isInline ? 28 : 36)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(viewModel.title)
+                            .font(isInline ? .subheadline.weight(.semibold) : .headline)
+                            .lineLimit(1)
+                        if !isInline {
                             Subheadline(viewModel.artist)
+                                .font(.caption)
                         }
                     }
-                    .accessibilityHidden(true)
-                    .offset(x: clamp(dragOffset, lower: -miniPlayerDragLimit, upper: miniPlayerDragLimit))
-
-                    Spacer()
-                    
-                    ConditionalIconButton(
-                        condition: viewModel.isPlaying,
-                        trueLabel: Image(systemName: "pause.fill"),
-                        falseLabel: Image(systemName: "play.fill")) {
-                            viewModel.togglePlayPause()
-                        }
-                        .padding()
-                        .font(.title2)
                 }
-                .padding(5)
-                .padding(.horizontal, 5)
-                .contentShape(Rectangle())
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(viewModel.title) by \(viewModel.artist)")
-                .accessibilityValue(viewModel.isPlaying ? "Playing" : "Paused")
-                .accessibilityHint("Double tap to toggle play-pause. Swipe up to access actions.")
-                .accessibilityActions {
-                    Button("Next Song") {
+                .accessibilityHidden(true)
+                .offset(x: clamp(dragOffset, lower: -miniPlayerDragLimit, upper: miniPlayerDragLimit))
+
+                Spacer(minLength: 0)
+
+                ConditionalIconButton(
+                    condition: viewModel.isPlaying,
+                    trueLabel: Image(systemName: "pause.fill"),
+                    falseLabel: Image(systemName: "play.fill")) {
+                        viewModel.togglePlayPause()
+                    }
+                    .font(.title3)
+
+                if !isInline {
+                    Button {
                         viewModel.nextSong()
+                    } label: {
+                        Image(systemName: "forward.fill")
                     }
-                    
-                    Button("Previous Song") {
-                        viewModel.previousSong()
-                    }
-                    
-                    Button("Full Music Player") {
-                        viewModel.showingPlayer = true
-                    }
+                    .font(.title3)
+                    .accessibilityLabel("Next Song")
                 }
-                .allowsHitTesting(true)
-                .gesture(
-                    DragGesture(minimumDistance: 10)
-                        .onChanged { value in
-                            dragOffset = value.translation.width
-                            verticalDragOffset = value.translation.height
-                            isDragging = true
-                        }
-                        .onEnded { value in
-                            isDragging = false
-                            
-                            let horizontalAmount = value.translation.width
-                            let verticalAmount = value.translation.height
+            }
+            .foregroundStyle(.primary)
+            .padding(.horizontal, isInline ? 10 : 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(viewModel.title) by \(viewModel.artist)")
+            .accessibilityValue(viewModel.isPlaying ? "Playing" : "Paused")
+            .accessibilityHint("Double tap to toggle play-pause. Swipe up to access actions.")
+            .accessibilityActions {
+                Button("Next Song") {
+                    viewModel.nextSong()
+                }
 
-                            if abs(horizontalAmount) > abs(verticalAmount) {
-                                if horizontalAmount < -50 {
-                                    withAnimation(.easeInOut) {
-                                        viewModel.nextSong()
-                                    }
-                                } else if horizontalAmount > 50 {
-                                    withAnimation(.easeInOut) {
-                                        viewModel.previousSong()
-                                    }
-                                }
-                            } else if verticalAmount < fullPlayerThreshold {
-                                dragOffset = 0
-                                withAnimation(.spring()) {
-                                    viewModel.playbackService.presentation = .expanded
-                                    verticalDragOffset = 0
-                                }
-                            }
-                            
-                            withAnimation {
-                                dragOffset = 0
-                                verticalDragOffset = 0
-                            }
-                        }
-                )
-                .contentShape(Rectangle())
+                Button("Previous Song") {
+                    viewModel.previousSong()
+                }
+
+                Button("Full Music Player") {
+                    viewModel.playbackService.presentation = .expanded
+                }
             }
             .onTapGesture {
                 withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
                     viewModel.playbackService.presentation = .expanded
                 }
             }
-            .background {
-                if #available(iOS 26.0, *) {
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(.clear)
-                        .glassEffect()
-                } else {
-                    RoundedRectangle(cornerRadius: 15)
-                        .fill(.ultraThinMaterial)
-                }
-            }
-            //.clipShape(.rect(cornerRadius: 15))
-            .shadow(color: .black.opacity(0.5), radius: 15)
-            .scaleEffect(isDragging ? clamp(-verticalDragOffset * 0.5, lower: 1, upper: 1.05) : 1)
-            .offset(y: clamp(verticalDragOffset * (verticalDragOffset > 0 ? 0.3 : 0.5), lower: -10, upper: 10))
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: isDragging)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: verticalDragOffset)
+            .gesture(
+                DragGesture(minimumDistance: 10)
+                    .onChanged { value in
+                        dragOffset = value.translation.width
+                    }
+                    .onEnded { value in
+                        let horizontalAmount = value.translation.width
+                        let verticalAmount = value.translation.height
+
+                        if abs(horizontalAmount) > abs(verticalAmount) {
+                            if horizontalAmount < -50 {
+                                withAnimation(.easeInOut) {
+                                    viewModel.nextSong()
+                                }
+                            } else if horizontalAmount > 50 {
+                                withAnimation(.easeInOut) {
+                                    viewModel.previousSong()
+                                }
+                            }
+                        } else if verticalAmount < fullPlayerThreshold {
+                            withAnimation(.spring(response: 0.4, dampingFraction: 0.85)) {
+                                viewModel.playbackService.presentation = .expanded
+                            }
+                        }
+
+                        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                            dragOffset = 0
+                        }
+                    }
+            )
         }
     }
-    
+
     func clamp(_ value: CGFloat, lower: CGFloat, upper: CGFloat) -> CGFloat {
         min(max(value, lower), upper)
     }

@@ -118,7 +118,6 @@ struct PlaylistSongsView: View {
                     }
                 }
             }
-            .contentMargins(.bottom, CGFloat(miniPlayerPadding), for: .scrollContent)
             .onChange(of: songToAdd) {
                 if let _ = songToAdd {
                     showingAddSong = true

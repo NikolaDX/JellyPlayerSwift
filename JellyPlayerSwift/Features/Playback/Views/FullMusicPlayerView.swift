@@ -7,60 +7,43 @@
 
 import SwiftUI
 
-private enum DragDirection {
-    case horizontal, vertical
-}
-
 struct FullMusicPlayerView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
-    
+
     @State private var viewModel = ViewModel()
     @State private var lastHapticTime: Double = 0
-    let namespace: Namespace.ID
-    
-    @State private var dragOffset: CGFloat = 0
     @State private var discDragOffset: CGFloat = 0
-    @State private var dragDirection: DragDirection? = nil
-    @GestureState private var isDragging = false
-    
-    private let buttonSize: Double = 25
-    private let dismissThreshold: CGFloat = 140
-    
+
+    @Namespace private var artworkNamespace
+
     private var foreground: Color {
         viewModel.coverDominantColor.readableForeground
     }
-    
+
     var body: some View {
-        ZStack {
-            GradientView(color: viewModel.coverDominantColor)
-                .matchedGeometryEffect(id: "playerBackground", in: namespace)
-            
-            VStack(spacing: 12) {
-                Spacer()
-                
-                panelPicker
-                
-                content
+        VStack(spacing: 0) {
+            grabber
+
+            if viewModel.panel == .player {
+                playerPanel
+            } else {
+                compactHeader
+                    .padding(.top, 8)
+
+                panelContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-                    .gesture(viewModel.panel == .player ? dismissAndSwipeGesture : nil)
-                
-                controls
-                
-                Spacer()
             }
-            .padding(.horizontal)
-            .padding(.bottom, 32)
-            .padding(.top, 24)
-            .safeAreaPadding(.top)
+
+            controls
         }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
         .foregroundStyle(foreground)
-        .scaleEffect(dragScale, anchor: .top)
-        .offset(y: dragOffset)
-        .animation(.interactiveSpring(), value: dragCornerRadius)
-        .animation(.interactiveSpring(), value: dragOffset)
+        .gesture(VerticalFlickGesture(isEnabled: viewModel.panel == .player) { dismiss() })
+        .background {
+            GradientView(color: viewModel.coverDominantColor)
+        }
         .onChange(of: viewModel.currentSong) {
             withAnimation {
                 viewModel.updateDominantColor()
@@ -73,37 +56,105 @@ struct FullMusicPlayerView: View {
         }
         .onChange(of: scenePhase) {
             if scenePhase != .active {
-                dragOffset = 0
                 discDragOffset = 0
-                dragDirection = nil
             }
         }
         .onChange(of: viewModel.panel) {
-            dragOffset = 0
             discDragOffset = 0
-            dragDirection = nil
         }
     }
-    
-    private var panelPicker: some View {
-        Picker("Panel", selection: $viewModel.panel.animation(.easeInOut)) {
-            Image(systemName: "music.note").tag(PanelMode.player)
-                .accessibilityLabel("Now playing")
-            Image(systemName: "quote.bubble").tag(PanelMode.lyrics)
-                .accessibilityLabel("Lyrics")
-            Image(systemName: "music.note.list").tag(PanelMode.queue)
-                .accessibilityLabel("Queue")
+
+    // MARK: - Header
+
+    private var grabber: some View {
+        Button {
+            dismiss()
+        } label: {
+            Capsule()
+                .fill(foreground.opacity(0.4))
+                .frame(width: 40, height: 5)
+                .frame(maxWidth: .infinity, minHeight: 24)
+                .contentShape(Rectangle())
         }
-        .pickerStyle(.segmented)
-        .frame(maxWidth: 260)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close player")
     }
-    
+
+    private var compactHeader: some View {
+        HStack(spacing: 12) {
+            if let song = viewModel.currentSong {
+                vinyl(for: song)
+                    .frame(width: 64, height: 64)
+                    .matchedGeometryEffect(id: "artwork", in: artworkNamespace)
+                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(viewModel.title)
+                    .font(.headline)
+                    .lineLimit(1)
+
+                Text(viewModel.artist)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            favoriteButton
+        }
+    }
+
+    // MARK: - Panels
+
+    private var playerPanel: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 16)
+
+            if let song = viewModel.currentSong {
+                vinyl(for: song)
+                    .aspectRatio(1, contentMode: .fit)
+                    .matchedGeometryEffect(id: "artwork", in: artworkNamespace)
+                    .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
+                    .padding(.horizontal, 8)
+                    .offset(x: discDragOffset)
+                    .contentShape(Circle())
+                    .gesture(songSwipeGesture)
+                    .accessibilityHidden(true)
+            }
+
+            Spacer(minLength: 16)
+
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(viewModel.title)
+                        .font(.title3.bold())
+                        .lineLimit(1)
+
+                    Text(viewModel.artist)
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+
+                    Text(viewModel.album)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                favoriteButton
+            }
+            .padding(.bottom, 16)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
     @ViewBuilder
-    private var content: some View {
+    private var panelContent: some View {
         switch viewModel.panel {
         case .player:
-            playerPanel
-                .transition(.opacity)
+            EmptyView()
         case .lyrics:
             LyricsView(accentColor: foreground)
                 .transition(.opacity)
@@ -112,70 +163,39 @@ struct FullMusicPlayerView: View {
                 .transition(.opacity)
         }
     }
-    
-    private var playerPanel: some View {
-        VStack(spacing: 16) {
-            Spacer()
-            
-            if let song = viewModel.currentSong {
-                SpinningVinyl(
-                    song: song,
-                    isPlaying: viewModel.isPlaying,
-                    currentTime: $viewModel.sliderTime,
-                    isScrubbing: $viewModel.isEditing
-                )
-                .matchedGeometryEffect(id: "cover", in: namespace)
-                .shadow(color: .black, radius: 10)
-            }
-            
-            Spacer(minLength: 0)
-            
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(viewModel.title)
-                        .font(.title.bold())
-                        .lineLimit(2)
-                    
-                    Text(viewModel.artist)
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    
-                    Text(viewModel.album)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                
-                FavoriteButton(isFavorite: viewModel.isFavorite) {
-                    viewModel.toggleFavorite()
-                }
-                .font(.title2)
-                .frame(minWidth: 44, minHeight: 44)
-                .accessibilityLabel("Toggle favorite")
-            }
-            
-            Spacer()
-        }
-        .offset(x: discDragOffset)
-        .accessibilityElement(children: .contain)
+
+    private func vinyl(for song: Song) -> some View {
+        SpinningVinyl(
+            song: song,
+            isPlaying: viewModel.isPlaying,
+            currentTime: $viewModel.sliderTime,
+            isScrubbing: $viewModel.isEditing
+        )
     }
-    
+
+    private var favoriteButton: some View {
+        FavoriteButton(isFavorite: viewModel.isFavorite) {
+            viewModel.toggleFavorite()
+        }
+        .font(.title3)
+        .frame(width: 40, height: 40)
+        .background(foreground.opacity(0.15), in: Circle())
+        .accessibilityLabel("Toggle favorite")
+    }
+
+    // MARK: - Controls
+
     private var controls: some View {
-        VStack(spacing: 10) {
-            HStack {
-                Text(viewModel.formattedCurrentTime)
-                    .font(.headline)
-                    .accessibilityLabel("Current progress: \(viewModel.formattedCurrentTime)")
-                
-                Spacer()
-                
-                Text(viewModel.formattedDuration)
-                    .font(.headline)
-                    .accessibilityLabel("Song duration: \(viewModel.formattedDuration)")
-            }
-            
+        VStack(spacing: 16) {
+            progressBar
+            transportControls
+            bottomBar
+        }
+        .padding(.top, 8)
+    }
+
+    private var progressBar: some View {
+        VStack(spacing: 4) {
             Slider(value: $viewModel.sliderTime, in: 0...max(viewModel.duration, 1), onEditingChanged: { editing in
                 if !editing {
                     viewModel.seek(to: viewModel.sliderTime)
@@ -208,93 +228,100 @@ struct FullMusicPlayerView: View {
                     break
                 }
             }
-            
-            HStack(alignment: .center, spacing: buttonSize) {
-                ShuffleQueueButton()
-                    .font(.system(size: buttonSize * 1.2))
-                    .frame(maxWidth: .infinity)
-                
-                IconButton(icon: Image(systemName: "backward.fill")) {
-                    viewModel.previousSong()
-                }
-                .accessibilityLabel("Previous song")
-                
-                ConditionalIconButton(
-                    condition: viewModel.isPlaying,
-                    trueLabel: Image(systemName: "pause.circle.fill"),
-                    falseLabel: Image(systemName: "play.circle.fill")) {
-                        viewModel.togglePlayPause()
-                    }
-                    .font(.system(size: buttonSize * 2.2))
-                    .accessibilityLabel("Toggle play-pause")
-                
-                IconButton(icon: Image(systemName: "forward.fill")) {
-                    viewModel.nextSong()
-                }
-                .accessibilityLabel("Next song")
-                
-                RepeatModeButton()
-                    .font(.system(size: buttonSize * 1.2))
-                    .frame(maxWidth: .infinity)
+
+            HStack {
+                Text(viewModel.formattedCurrentTime)
+                    .accessibilityLabel("Current progress: \(viewModel.formattedCurrentTime)")
+
+                Spacer()
+
+                Text(viewModel.formattedDuration)
+                    .accessibilityLabel("Song duration: \(viewModel.formattedDuration)")
             }
-            .font(.system(size: buttonSize))
-            .padding(.vertical, 12)
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
         }
     }
-    
-    private var dismissAndSwipeGesture: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .updating($isDragging) { _, state, _ in state = true }
-            .onChanged { value in
-                if dragDirection == nil {
-                    dragDirection = abs(value.translation.width) > abs(value.translation.height)
-                        ? .horizontal
-                        : .vertical
-                }
-                
-                switch dragDirection {
-                case .horizontal:
-                    discDragOffset = value.translation.width
-                case .vertical:
-                    dragOffset = max(0, value.translation.height)
-                case nil:
-                    break
-                }
+
+    private var transportControls: some View {
+        HStack {
+            IconButton(icon: Image(systemName: "backward.fill")) {
+                viewModel.previousSong()
             }
-            .onEnded { value in
-                switch dragDirection {
-                case .horizontal:
-                    let dragAmount = value.translation.width
-                    if dragAmount > 50 {
-                        withAnimation(.easeInOut) { viewModel.previousSong() }
-                    } else if dragAmount < -50 {
-                        withAnimation(.easeInOut) { viewModel.nextSong() }
-                    }
-                    withAnimation(.easeInOut) { discDragOffset = 0 }
-                case .vertical:
-                    let dragged = value.translation.height
-                    let velocity = value.predictedEndTranslation.height - value.translation.height
-                    
-                    if dragged > dismissThreshold || velocity > 300 {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-                            withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) {
-                                viewModel.playbackService.presentation = .mini
-                            }
-                            dragOffset = 0
-                        }
-                    } else {
-                        withAnimation(.spring(response: 0.25, dampingFraction: 0.9)) {
-                            dragOffset = 0
-                        }
-                    }
-                case nil:
-                    break
+            .font(.system(size: 32))
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("Previous song")
+
+            ConditionalIconButton(
+                condition: viewModel.isPlaying,
+                trueLabel: Image(systemName: "pause.fill"),
+                falseLabel: Image(systemName: "play.fill")) {
+                    viewModel.togglePlayPause()
                 }
-                
-                dragDirection = nil
+                .font(.system(size: 46))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("Toggle play-pause")
+
+            IconButton(icon: Image(systemName: "forward.fill")) {
+                viewModel.nextSong()
             }
+            .font(.system(size: 32))
+            .frame(maxWidth: .infinity)
+            .accessibilityLabel("Next song")
+        }
+        .buttonStyle(.plain)
+        .frame(height: 64)
     }
-    
+
+    private var bottomBar: some View {
+        HStack {
+            ShuffleQueueButton()
+                .frame(maxWidth: .infinity)
+
+            panelButton(.lyrics, icon: "quote.bubble", activeIcon: "quote.bubble.fill", label: "Lyrics") {
+                viewModel.toggleLyrics()
+            }
+
+            panelButton(.queue, icon: "list.bullet", activeIcon: "list.bullet", label: "Queue") {
+                viewModel.toggleQueue()
+            }
+
+            RepeatModeButton()
+                .frame(maxWidth: .infinity)
+        }
+        .font(.title2)
+        .buttonStyle(.plain)
+    }
+
+    private func panelButton(_ panel: PanelMode, icon: String, activeIcon: String, label: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+        let isActive = viewModel.panel == panel
+
+        return Button(action: action) {
+            Image(systemName: isActive ? activeIcon : icon)
+                .frame(width: 44, height: 36)
+                .background(foreground.opacity(isActive ? 0.2 : 0), in: .rect(cornerRadius: 10))
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+    }
+
+    // MARK: - Gestures
+
+    private var songSwipeGesture: HorizontalPanGesture {
+        HorizontalPanGesture { translation in
+            discDragOffset = translation
+        } onEnded: { translation in
+            if translation > 50 {
+                withAnimation(.easeInOut) { viewModel.previousSong() }
+            } else if translation < -50 {
+                withAnimation(.easeInOut) { viewModel.nextSong() }
+            }
+            withAnimation(.easeInOut) { discDragOffset = 0 }
+        }
+    }
+
     private func triggerScrubHaptic() {
         let interval = 2.0
         guard abs(viewModel.sliderTime - lastHapticTime) >= interval else { return }
@@ -302,16 +329,84 @@ struct FullMusicPlayerView: View {
         let generator = UIImpactFeedbackGenerator(style: .light)
         generator.impactOccurred()
     }
-    
-    private var dragProgress: CGFloat {
-        min(dragOffset / dismissThreshold, 1)
+}
+
+private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
+    let onChanged: (CGFloat) -> Void
+    let onEnded: (CGFloat) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
     }
-    
-    private var dragScale: CGFloat {
-        1 - (dragProgress * 0.08)
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.delegate = context.coordinator
+        return recognizer
     }
-    
-    private var dragCornerRadius: CGFloat {
-        dragProgress * 100
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let translation = recognizer.translation(in: recognizer.view).x
+        switch recognizer.state {
+        case .began, .changed:
+            onChanged(translation)
+        case .ended:
+            onEnded(translation)
+        case .cancelled, .failed:
+            onEnded(0)
+        default:
+            break
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return abs(velocity.x) > abs(velocity.y)
+        }
+    }
+}
+
+private struct VerticalFlickGesture: UIGestureRecognizerRepresentable {
+    let isEnabled: Bool
+    let onFlick: () -> Void
+
+    private let minimumVelocity: CGFloat = 800
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.delegate = context.coordinator
+        recognizer.cancelsTouchesInView = false
+        recognizer.isEnabled = isEnabled
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        recognizer.isEnabled = isEnabled
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        guard recognizer.state == .ended else { return }
+        let velocity = recognizer.velocity(in: recognizer.view)
+        if velocity.y > minimumVelocity && velocity.y > abs(velocity.x) {
+            onFlick()
+        }
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
+            let velocity = pan.velocity(in: pan.view)
+            return velocity.y > 0 && velocity.y > abs(velocity.x)
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+            true
+        }
     }
 }

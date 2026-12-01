@@ -113,12 +113,15 @@ extension FullMusicPlayerView {
             playbackService.seek(to: time)
         }
         
+        /// Quick spring for switching between player, lyrics and queue panels.
+        private let panelAnimation: Animation = .easeInOut(duration: 0.25)
+
         func toggleQueue() {
-            withAnimation { panel = (panel == .queue) ? .player : .queue }
+            withAnimation(panelAnimation) { panel = (panel == .queue) ? .player : .queue }
         }
 
         func toggleLyrics() {
-            withAnimation { panel = (panel == .lyrics) ? .player : .lyrics }
+            withAnimation(panelAnimation) { panel = (panel == .lyrics) ? .player : .lyrics }
         }
         
         func shuffleQueue() {

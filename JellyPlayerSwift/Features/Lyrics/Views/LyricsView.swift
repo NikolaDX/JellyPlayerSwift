@@ -14,23 +14,6 @@ struct LyricsView: View {
 
     var body: some View {
         VStack {
-            if let song = viewModel.currentSong {
-                HStack {
-                    LargeSongCover(song)
-                        .frame(maxWidth: 100)
-                        .clipShape(.rect(cornerRadius: 10))
-
-                    VStack(alignment: .leading) {
-                        Headline(song.Name)
-                        Subheadline(song.Artists.joined(separator: ", "))
-                    }
-
-                    Spacer()
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Current song: \(song.Name) by \(song.Artists.joined(separator: ", "))")
-            }
-
             Group {
                 switch viewModel.state {
                 case .loading:

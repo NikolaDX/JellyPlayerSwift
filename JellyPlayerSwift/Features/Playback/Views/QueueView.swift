@@ -13,21 +13,6 @@ struct QueueView: View {
     
     var body: some View {
         VStack {
-            HStack {
-                LargeSongCover(viewModel.queue[viewModel.currentIndex])
-                    .frame(maxWidth: 100)
-                    .clipShape(.rect(cornerRadius: 10))
-                
-                VStack(alignment: .leading) {
-                    Headline(viewModel.songName)
-                    Subheadline(viewModel.songArtists)
-                }
-                
-                Spacer()
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel("Current song: \(viewModel.queue[viewModel.currentIndex].Name) by \(viewModel.queue[viewModel.currentIndex].Artists.joined(separator: ", "))")
-            
             ScrollViewReader { proxy in
                 List {
                     ForEach(viewModel.queue.indices, id: \.self) { index in

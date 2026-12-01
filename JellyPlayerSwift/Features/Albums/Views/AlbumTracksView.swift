@@ -142,7 +142,6 @@ struct AlbumTracksView: View {
                     }
                 }
                 .padding(spaceBetween)
-                .padding(.bottom, CGFloat(PlaybackService.shared.presentation == .hidden ? 0 : miniPlayerPadding))
                 .frame(alignment: Alignment.leading)
             }
         }

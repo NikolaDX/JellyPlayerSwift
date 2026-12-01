@@ -51,6 +51,10 @@ class PlaybackService {
     
     private var preloadedItem: (songId: String, item: AVPlayerItem)?
     
+    private var pendingStartTime: Double?
+    private var lastSavedPosition: Double = 0
+    private let positionSaveInterval: Double = 5
+    
     var currentSong: Song? {
         didSet {
             if currentSong == nil {
@@ -73,6 +77,9 @@ class PlaybackService {
                 return time
             }
         }
+        if player == nil, let song = currentSong {
+            return Double(song.durationInSeconds)
+        }
         return 0
     }
     
@@ -80,6 +87,8 @@ class PlaybackService {
         setupBackgroundSession()
         setupRemoteControls()
         setupAutomaticPlayback()
+        setupPlaybackStatePersistence()
+        restoreLastPlayback()
     }
     
     deinit {
@@ -94,7 +103,6 @@ class PlaybackService {
             print(error.localizedDescription)
             return
         }
-        // Activate asynchronously so the main thread isn't blocked while the session activates.
         if #available(iOS 27.0, *) {
             audioSession.activate { _, error in
                 if let error {
@@ -118,6 +126,76 @@ class PlaybackService {
                 self?.onSongEnded()
             }
             .store(in: &cancellables)
+    }
+    
+    // MARK: - Last played song persistence
+    
+    private func setupPlaybackStatePersistence() {
+        NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)
+            .sink { [weak self] _ in
+                self?.saveCurrentPosition()
+            }
+            .store(in: &cancellables)
+    }
+    
+    private struct SavedQueue: Codable {
+        let queue: [Song]
+        let defaultQueue: [Song]
+        let currentIndex: Int
+        let isShuffled: Bool
+    }
+    
+    private func restoreLastPlayback() {
+        guard let data = UserDefaults.standard.data(forKey: lastQueueKey),
+              let saved = try? JSONDecoder().decode(SavedQueue.self, from: data),
+              saved.queue.indices.contains(saved.currentIndex) else { return }
+        
+        let downloadedCovers = Dictionary(
+            DownloadService.shared.downloads.map { ($0.Id, $0.coverImageData) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        func withCover(_ song: Song) -> Song {
+            var song = song
+            song.coverImageData = downloadedCovers[song.Id] ?? nil
+            return song
+        }
+        
+        let position = UserDefaults.standard.double(forKey: lastPlaybackPositionKey)
+        queue = saved.queue.map(withCover)
+        defaultQueue = saved.defaultQueue.map(withCover)
+        currentIndex = saved.currentIndex
+        queueShuffled = saved.isShuffled
+        currentTime = position
+        lastSavedPosition = position
+        currentSong = queue[currentIndex]
+        updateRemoteCommandCenterState()
+    }
+    
+    private func saveQueue() {
+        func withoutCover(_ song: Song) -> Song {
+            var song = song
+            song.coverImageData = nil
+            return song
+        }
+        
+        let saved = SavedQueue(
+            queue: queue.map(withoutCover),
+            defaultQueue: defaultQueue.map(withoutCover),
+            currentIndex: currentIndex,
+            isShuffled: queueShuffled
+        )
+        guard let data = try? JSONEncoder().encode(saved) else { return }
+        UserDefaults.standard.set(data, forKey: lastQueueKey)
+    }
+    
+    private func saveCurrentPosition() {
+        guard currentSong != nil else { return }
+        savePosition(currentTime)
+    }
+    
+    private func savePosition(_ position: Double) {
+        lastSavedPosition = position
+        UserDefaults.standard.set(position, forKey: lastPlaybackPositionKey)
     }
     
     private func updateNowPlayingInfo(song: Song) {
@@ -201,13 +279,11 @@ class PlaybackService {
         
         remoteCommandCenter.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let self = self,
-            let player = self.player,
             let event = event as? MPChangePlaybackPositionCommandEvent else {
                 return .commandFailed
             }
 
-            let targetTime = CMTime(seconds: event.positionTime, preferredTimescale: 1)
-            player.seek(to: targetTime)
+            self.seek(to: event.positionTime)
             return .success
         }
         
@@ -237,17 +313,20 @@ class PlaybackService {
             let seconds = player.currentTime().seconds
             if !seconds.isNaN && seconds.isFinite {
                 self.currentTime = seconds
+                if abs(seconds - self.lastSavedPosition) >= self.positionSaveInterval {
+                    self.savePosition(seconds)
+                }
             }
         }
         RunLoop.main.add(currentTimeTimer!, forMode: .common)
     }
     
-    private func playSong(_ song: Song) {
+    private func playSong(_ song: Song, startTime: Double = 0) {
         isShuffleEnabled = false
         
         AudioAnalysisService.shared.finalizeAndSave()
         
-        if let current = currentSong {
+        if let current = currentSong, player != nil {
             NotificationCenter.default.post(
                 name: .songPlaybackFinished,
                 object: current
@@ -264,10 +343,10 @@ class PlaybackService {
                 self.preloadedItem = nil
                 playbackLocation = "Preloaded item"
             } else if let localPath = song.localFilePath {
-                playerItem = AVPlayerItem(url: localPath)
+                playerItem = self.makePlayerItem(url: localPath)
                 playbackLocation = "Local File: \(localPath.absoluteString)"
             } else {
-                playerItem = AVPlayerItem(url: song.streamUrl!)
+                playerItem = self.makePlayerItem(url: song.streamUrl!)
                 playerItem.preferredForwardBufferDuration = 15
                 playbackLocation = "Remote Stream: \(song.streamUrl?.absoluteString ?? "")"
             }
@@ -282,7 +361,14 @@ class PlaybackService {
             
             AudioAnalysisService.shared.attachTap(to: playerItem, for: song)
             
-            self.player?.play()
+            if startTime > 0 {
+                self.pendingStartTime = startTime
+            } else {
+                self.pendingStartTime = nil
+                self.player?.play()
+                self.saveQueue()
+                self.savePosition(0)
+            }
             self.startCurrentTimeTimer()
             self.currentSong = song
             self.isPlaying = true
@@ -298,10 +384,23 @@ class PlaybackService {
             
             self.playerItemStatusObserver = playerItem.observe(\.status, options: [.initial, .new]) { [weak self = self] item, _ in
                 if item.status == .readyToPlay {
+                    self?.resumeFromPendingStartTime()
                     self?.updateNowPlayingInfo(song: song)
                     self?.isShuffleEnabled = true
                     self?.preloadNext()
                 }
+            }
+        }
+    }
+    
+    private func resumeFromPendingStartTime() {
+        guard let startTime = pendingStartTime else { return }
+        pendingStartTime = nil
+        let target = CMTimeMakeWithSeconds(startTime, preferredTimescale: 600)
+        player?.seek(to: target, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+            DispatchQueue.main.async {
+                guard let self, self.isPlaying else { return }
+                self.player?.play()
             }
         }
     }
@@ -316,15 +415,20 @@ class PlaybackService {
         
         let item: AVPlayerItem
         if let localPath = nextSong.localFilePath {
-            item = AVPlayerItem(url: localPath)
+            item = makePlayerItem(url: localPath)
         } else if let streamUrl = nextSong.streamUrl {
-            item = AVPlayerItem(url: streamUrl)
+            item = makePlayerItem(url: streamUrl)
             item.preferredForwardBufferDuration = 15
         } else {
             return
         }
         
         preloadedItem = (nextSong.Id, item)
+    }
+    
+    private func makePlayerItem(url: URL) -> AVPlayerItem {
+        let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        return AVPlayerItem(asset: asset)
     }
     
     private func invalidatePreload() {
@@ -379,6 +483,7 @@ class PlaybackService {
             currentIndex = max(0, currentIndex - 1)
         }
         invalidatePreload()
+        saveQueue()
     }
     
     func addToQueue(songs: [Song]) {
@@ -387,6 +492,7 @@ class PlaybackService {
         if preloadedItem == nil {
             preloadNext()
         }
+        saveQueue()
     }
     
     func moveSong(from source: IndexSet, to destination: Int) {
@@ -406,10 +512,12 @@ class PlaybackService {
             currentIndex += 1
         }
         invalidatePreload()
+        saveQueue()
     }
 
     func shuffleQueue() {
         guard isShuffleEnabled else { return }
+        defer { saveQueue() }
         queueShuffled.toggle()
         invalidatePreload()
         if queueShuffled {
@@ -491,6 +599,10 @@ class PlaybackService {
     }
     
     func play() {
+        if player == nil, let song = currentSong {
+            playSong(song, startTime: currentTime)
+            return
+        }
         player?.play()
         isPlaying = true
     }
@@ -498,6 +610,7 @@ class PlaybackService {
     func pause() {
         player?.pause()
         isPlaying = false
+        saveCurrentPosition()
     }
     
     func next() {
@@ -536,12 +649,18 @@ class PlaybackService {
     }
     
     func seek(to time: Double) {
+        guard player != nil else {
+            currentTime = time
+            savePosition(time)
+            return
+        }
         let targetTime = CMTimeMakeWithSeconds(time, preferredTimescale: 600)
-        self.player?.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .positiveInfinity) { [weak self] success in
+        self.player?.seek(to: targetTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] success in
             DispatchQueue.main.async {
                 guard let self else { return }
                 if success {
                     self.currentTime = time
+                    self.savePosition(time)
                     if self.isPlaying {
                         self.player?.play()
                     }

@@ -4011,6 +4011,9 @@
         }
       }
     },
+    "Close player" : {
+
+    },
     "Color: %@" : {
       "localizations" : {
         "ar" : {
@@ -5079,6 +5082,7 @@
       }
     },
     "Current song: %@ by %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -11460,9 +11464,6 @@
         }
       }
     },
-    "Now playing" : {
-
-    },
     "Off" : {
       "localizations" : {
         "ar" : {
@@ -11790,9 +11791,6 @@
           }
         }
       }
-    },
-    "Panel" : {
-
     },
     "Password" : {
       "extractionState" : "manual",
