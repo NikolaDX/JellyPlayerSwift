@@ -22,7 +22,7 @@ struct MiniPlayerView: View {
 
     var body: some View {
         if let song = viewModel.currentSong {
-            HStack(spacing: 10) {
+            HStack(spacing: 20) {
                 HStack(spacing: 10) {
                     SongCover(song)
                         .frame(width: isInline ? 28 : 36, height: isInline ? 28 : 36)
@@ -60,7 +60,7 @@ struct MiniPlayerView: View {
                 }
             }
             .foregroundStyle(.primary)
-            .padding(.horizontal, isInline ? 10 : 14)
+            .padding(.horizontal, 14)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
