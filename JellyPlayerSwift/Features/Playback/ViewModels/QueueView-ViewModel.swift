@@ -63,7 +63,7 @@ extension QueueView {
             }
             
             do {
-                let allSongs = await SongsService().fetchAllSongs()
+                let allSongs = try await SongsService().fetchAllSongs()
                 let recommendations = try RecommendationService.shared.getRecommendations(
                     from: allSongs,
                     request: .queue(queue: queue)

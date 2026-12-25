@@ -28,7 +28,7 @@ extension AddItemsView {
         func fetchAllSongs() {
             let songsService = SongsService()
             Task { @MainActor in
-                self.allSongs = await songsService.fetchAllSongs()
+                self.allSongs = (try? await songsService.fetchAllSongs()) ?? []
             }
         }
         

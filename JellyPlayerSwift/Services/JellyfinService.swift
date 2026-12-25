@@ -44,7 +44,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "GET"
         
         if let (data, response) = try? await URLSession.shared.data(for: request),
@@ -73,17 +73,12 @@ class JellyfinService {
             throw URLError(.badURL)
         }
         
-        let clientName = "JellyPlayerApp"
-        let deviceName = await UIDevice.current.name
-        let deviceID = await UIDevice.current.identifierForVendor?.uuidString ?? "Unknown"
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "UnknownVersion"
-        
         let configuration = JellyfinClient.Configuration(
             url: url,
-            client: clientName,
-            deviceName: deviceName,
-            deviceID: deviceID,
-            version: version
+            client: JellyfinClientInfo.client,
+            deviceName: await JellyfinClientInfo.deviceName,
+            deviceID: await JellyfinClientInfo.deviceId,
+            version: JellyfinClientInfo.version
         )
         
         let client = JellyfinClient(configuration: configuration)
@@ -94,54 +89,40 @@ class JellyfinService {
         _ = await fetchMusicLibraryId()
     }
     
-    func fetchItems(queryItems: [URLQueryItem]) async -> Data? {
+    func fetchItems(queryItems: [URLQueryItem]) async throws -> Data {
         guard let server = serverUrl, let userId = userId, let token = accessToken else {
-            return nil
+            throw JellyfinError.notSignedIn
         }
-
-        var components = URLComponents(string: "\(server)/Users/\(userId)/Items")
-        components?.queryItems = queryItems
-        
-        guard let url = components?.url else {
-            return nil
-        }
-
-        var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
-        request.httpMethod = "GET"
-        
-        if let (data, response) = try? await URLSession.shared.data(for: request) {
-            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
-                return data
-            }
-        }
-        
-        return nil
+        return try await get("\(server)/Users/\(userId)/Items", queryItems: queryItems, token: token)
     }
     
-    func fetchSpecific(queryItems: [URLQueryItem], toFetch itemType: String) async -> Data? {
+    func fetchSpecific(queryItems: [URLQueryItem], toFetch itemType: String) async throws -> Data {
         guard let server = serverUrl, let token = accessToken else {
-            return nil
+            throw JellyfinError.notSignedIn
         }
-
-        var components = URLComponents(string: "\(server)/\(itemType)")
+        return try await get("\(server)/\(itemType)", queryItems: queryItems, token: token)
+    }
+    
+    private func get(_ path: String, queryItems: [URLQueryItem], token: String) async throws -> Data {
+        var components = URLComponents(string: path)
         components?.queryItems = queryItems
         
         guard let url = components?.url else {
-            return nil
+            throw JellyfinError.invalidURL
         }
 
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "GET"
         
-        if let (data, response) = try? await URLSession.shared.data(for: request) {
-            if let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 {
-                return data
-            }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw JellyfinError.invalidResponse
         }
-        
-        return nil
+        guard httpResponse.statusCode == 200 else {
+            throw JellyfinError.badStatus(httpResponse.statusCode)
+        }
+        return data
     }
     
     func addToServer(queryItems: [URLQueryItem], path: String) async throws {
@@ -157,7 +138,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "POST"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         
@@ -181,7 +162,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "POST"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         
@@ -203,7 +184,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "DELETE"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         
@@ -223,7 +204,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "DELETE"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         
@@ -245,7 +226,7 @@ class JellyfinService {
         }
         
         var request = URLRequest(url: url)
-        request.setValue(token, forHTTPHeaderField: "X-Emby-Token")
+        request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "DELETE"
         request.addValue("application/json", forHTTPHeaderField: "Content-Type")
         

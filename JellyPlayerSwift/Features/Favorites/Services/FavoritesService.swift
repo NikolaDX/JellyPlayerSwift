@@ -23,7 +23,7 @@ class FavoritesService: ObservableObject {
     let jellyfinService = JellyfinService()
     
     func fetchFavoriteSongs() async -> [Song] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+        if let data = try? await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
             URLQueryItem(name: "Fields", value: "DateCreated"),
             URLQueryItem(name: "IsFavorite", value: "true"),

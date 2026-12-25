@@ -18,7 +18,7 @@ extension AddSongToPlaylistView {
         func fetchPlaylists() {
             let playlistsService = PlaylistsService()
             Task { @MainActor in
-                self.playlists = await playlistsService.fetchPlaylists()
+                self.playlists = (try? await playlistsService.fetchPlaylists()) ?? []
             }
         }
         

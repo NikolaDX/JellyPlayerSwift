@@ -84,42 +84,50 @@ final class LibraryService {
         isLoading = true
         lastError = nil
         
-        async let songsResult = options.contains(.songs)
-        ? songsService.fetchAllSongs()
-        : songs
+        async let songsResult = fetch(.songs, in: options, using: songsService.fetchAllSongs)
+        async let albumsResult = fetch(.albums, in: options, using: albumService.fetchAlbums)
+        async let playlistsResult = fetch(.playlists, in: options, using: playlistsService.fetchPlaylists)
+        async let artistsResult = fetch(.artists, in: options, using: artistsService.fetchArtists)
+        async let genresResult = fetch(.genres, in: options, using: genresService.fetchGenres)
         
+        store(await songsResult, in: \.songs, cacheName: "songs")
+        store(await albumsResult, in: \.albums, cacheName: "albums")
+        store(await playlistsResult, in: \.playlists, cacheName: "playlists")
+        store(await artistsResult, in: \.artists, cacheName: "artists")
+        store(await genresResult, in: \.genres, cacheName: "genres")
         
-        async let albumsResult = options.contains(.albums)
-        ? albumService.fetchAlbums()
-        : albums
-        
-        async let playlistsResult = options.contains(.playlists)
-        ? playlistsService.fetchPlaylists()
-        : playlists
-        
-        async let artistsResult = options.contains(.artists)
-        ? artistsService.fetchArtists()
-        : artists
-        
-        async let genresResult = options.contains(.genres)
-        ? genresService.fetchGenres()
-        : genres
-        
-        songs = await songsResult
-        albums = await albumsResult
-        playlists = await playlistsResult
-        artists = await artistsResult
-        genres = await genresResult
-        
-        saveCache(songs, name: "songs")
-        saveCache(albums, name: "albums")
-        saveCache(playlists, name: "playlists")
-        saveCache(artists, name: "artists")
-        saveCache(genres, name: "genres")
-        
-        lastFetched = Date()
+        lastFetched = lastError == nil ? Date() : nil
         hasLoadedOnce = true
         isLoading = false
+    }
+    
+    private func fetch<T>(
+        _ part: LibraryRefreshOptions,
+        in options: LibraryRefreshOptions,
+        using load: () async throws -> [T]
+    ) async -> Result<[T], Error>? {
+        guard options.contains(part) else { return nil }
+        do {
+            return .success(try await load())
+        } catch {
+            return .failure(error)
+        }
+    }
+    
+    private func store<T: Encodable>(
+        _ result: Result<[T], Error>?,
+        in keyPath: ReferenceWritableKeyPath<LibraryService, [T]>,
+        cacheName: String
+    ) {
+        switch result {
+        case .success(let fetched):
+            self[keyPath: keyPath] = fetched
+            saveCache(fetched, name: cacheName)
+        case .failure(let error):
+            lastError = error
+        case nil:
+            break
+        }
     }
     
     // MARK: - ALBUM
@@ -161,8 +169,7 @@ final class LibraryService {
     // MARK: - PLAYLISTS
 
     func refreshPlaylists() async {
-        playlists = await playlistsService.fetchPlaylists()
-        saveCache(playlists, name: "playlists")
+        store(await fetch(.playlists, in: .playlists, using: playlistsService.fetchPlaylists), in: \.playlists, cacheName: "playlists")
     }
 
     func renamePlaylist(id: String, newName: String) {
@@ -193,4 +200,5 @@ final class LibraryService {
         guard let index = songs.firstIndex(where: { $0.Id == songId }) else { return }
         songs[index].UserData.IsFavorite = isFavorite
     }
+    
 }

@@ -157,7 +157,7 @@ extension PlaylistSongsView {
             
             let songsService = SongsService()
             
-            let candidatePool = await songsService.fetchAllSongs()
+            let candidatePool = (try? await songsService.fetchAllSongs()) ?? []
             
             let existingSongIds = Set(songs.map { $0.Id })
             

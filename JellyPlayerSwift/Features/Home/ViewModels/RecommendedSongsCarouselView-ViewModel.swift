@@ -28,7 +28,7 @@ extension RecommendedSongsCarouselView {
             isLoading = true
             
             do {
-                let allSongs = await SongsService().fetchAllSongs()
+                let allSongs = try await SongsService().fetchAllSongs()
                 let modelResults = try RecommendationService.shared.getRecommendations(from: allSongs, request: RecommendationRequest.regular)
                 self.recommendedSongs = Array(modelResults.prefix(fetchLimit))
                 self.lastFetched = Date()

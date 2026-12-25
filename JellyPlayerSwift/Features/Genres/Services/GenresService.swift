@@ -22,27 +22,21 @@ class GenresService {
     
     let jellyfinService = JellyfinService()
     
-    func fetchGenres() async -> [Genre] {
+    func fetchGenres() async throws -> [Genre] {
         guard let musicLibraryId = await jellyfinService.fetchMusicLibraryId() else {
-            return []
+            throw JellyfinError.musicLibraryNotFound
         }
-        
-        if let data = await jellyfinService.fetchSpecific(queryItems: [
+
+        let data = try await jellyfinService.fetchSpecific(queryItems: [
             URLQueryItem(name: "Recursive", value: "true"),
             URLQueryItem(name: "ParentId", value: musicLibraryId),
             URLQueryItem(name: "Limit", value: "100")
-        ], toFetch: "Genres") {
-            print(String(data: data, encoding: .utf8) ?? "No genres")
-            if let decodedResponse = try? JSONDecoder().decode(GenreResponse.self, from: data) {
-                return decodedResponse.Items
-            }
-        }
-        
-        return []
+        ], toFetch: "Genres")
+        return try JSONDecoder().decode(GenreResponse.self, from: data).Items
     }
     
     func fetchGenreAlbums(genreId: String) async -> [Album] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+        if let data = try? await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "GenreIds", value: genreId),
             URLQueryItem(name: "IncludeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "Fields", value: "DateCreated"),

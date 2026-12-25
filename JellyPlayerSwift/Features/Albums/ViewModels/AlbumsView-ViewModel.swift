@@ -18,7 +18,7 @@ extension AlbumsStackView {
             isLoading = true
             let albumService = AlbumService()
             Task { @MainActor in
-                self.albums = await albumService.fetchAlbums()
+                self.albums = (try? await albumService.fetchAlbums()) ?? []
                 withAnimation {
                     isLoading = false
                 }

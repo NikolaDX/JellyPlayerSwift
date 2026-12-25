@@ -22,18 +22,13 @@ class ArtistsService {
     
     let jellyfinService = JellyfinService()
     
-    func fetchArtists() async -> [Artist] {
-        if let data = await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Artists/AlbumArtists") {
-            if let decodedResponse = try? JSONDecoder().decode(ArtistResponse.self, from: data) {
-                return decodedResponse.Items
-            }
-        }
-        
-        return []
+    func fetchArtists() async throws -> [Artist] {
+        let data = try await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Artists/AlbumArtists")
+        return try JSONDecoder().decode(ArtistResponse.self, from: data).Items
     }
     
     func fetchArtistAlbums(artistId: String) async -> [Album] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+        if let data = try? await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "ArtistIds", value: artistId),
             URLQueryItem(name: "IncludeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "Fields", value: "DateCreated"),
@@ -50,7 +45,7 @@ class ArtistsService {
     }
     
     func generateInstantMix(artistId: String) async -> [Song] {
-        if let data = await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Artists/\(artistId)/InstantMix") {
+        if let data = try? await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Artists/\(artistId)/InstantMix") {
             do {
                 let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 if let itemsArray = raw?["Items"] as? [[String: Any]] {

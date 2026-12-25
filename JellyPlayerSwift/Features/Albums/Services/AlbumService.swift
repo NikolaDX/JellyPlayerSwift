@@ -22,24 +22,19 @@ class AlbumService {
     
     let jellyfinService = JellyfinService()
     
-    func fetchAlbums() async -> [Album] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+    func fetchAlbums() async throws -> [Album] {
+        let data = try await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "IncludeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "Fields", value: "Genres,AlbumArtistIds,AlbumArtists,DateCreated"),
             URLQueryItem(name: "Recursive", value: "true"),
             URLQueryItem(name: "SortBy", value: "Name"),
             URLQueryItem(name: "SortOrder", value: "Ascending")
-        ]) {
-            if let decodedResponse = try? JSONDecoder().decode(AlbumResponse.self, from: data) {
-                return decodedResponse.Items
-            }
-        }
-        
-        return []
+        ])
+        return try JSONDecoder().decode(AlbumResponse.self, from: data).Items
     }
     
     func fetchRandomAlbums() async -> [Album] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+        if let data = try? await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "IncludeItemTypes", value: "MusicAlbum"),
             URLQueryItem(name: "Fields", value: "Genres,AlbumArtistIds,AlbumArtists"),
             URLQueryItem(name: "Recursive", value: "true")
@@ -53,7 +48,7 @@ class AlbumService {
     }
     
     func fetchAlbumSongs(albumId: String) async -> [Song] {
-        if let data = await jellyfinService.fetchItems(queryItems: [
+        if let data = try? await jellyfinService.fetchItems(queryItems: [
             URLQueryItem(name: "ParentId", value: albumId),
             URLQueryItem(name: "IncludeItemTypes", value: "Audio"),
             URLQueryItem(name: "Fields", value: "Genres,DateCreated"),
@@ -78,7 +73,7 @@ class AlbumService {
     }
     
     func generateInstantMix(albumId: String) async -> [Song] {
-        if let data = await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Albums/\(albumId)/InstantMix") {
+        if let data = try? await jellyfinService.fetchSpecific(queryItems: [], toFetch: "Albums/\(albumId)/InstantMix") {
             do {
                 let raw = try JSONSerialization.jsonObject(with: data) as? [String: Any]
                 if let itemsArray = raw?["Items"] as? [[String: Any]] {

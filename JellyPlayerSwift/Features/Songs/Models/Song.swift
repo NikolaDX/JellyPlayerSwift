@@ -110,9 +110,9 @@ struct Song: Codable, Equatable {
                 streamQuality = StreamQualityService.shared.selectedCellularQuality
             }
             if streamQuality == "Max" {
-                return URL(string: "\(serverUrl)/Audio/\(Id)/stream?Static=true&api_key=\(accessToken)")
+                return URL(string: "\(serverUrl)/Audio/\(Id)/stream?Static=true&ApiKey=\(accessToken)")
             } else {
-                return URL(string: "\(serverUrl)/Audio/\(Id)/stream?Static=true&MaxStreamingBitrate=\(streamQuality)000&api_key=\(accessToken)")
+                return URL(string: "\(serverUrl)/Audio/\(Id)/stream?Static=true&MaxStreamingBitrate=\(streamQuality)000&ApiKey=\(accessToken)")
             }
         } else {
             return nil
@@ -174,7 +174,7 @@ struct Song: Codable, Equatable {
     
     var downloadURL: URL? {
         if let serverUrl = UserDefaults.standard.string(forKey: serverKey), let accessToken = UserDefaults.standard.string(forKey: accessKey) {
-            return URL(string: "\(serverUrl)/Items/\(Id)/File/?api_key=\(accessToken)")
+            return URL(string: "\(serverUrl)/Items/\(Id)/File/?ApiKey=\(accessToken)")
         } else {
             return nil
         }
