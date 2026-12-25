@@ -9,18 +9,28 @@ import SwiftUI
 
 struct LibraryView: View {
     @State private var viewModel = ViewModel()
+    @ObservedObject private var networkService = NetworkService.shared
+    @ObservedObject private var serverStatusService = ServerStatusService.shared
     
     var body: some View {
         NavigationStack {
-            List(viewModel.libraryOptions, id: \.id) { option in
-                NavigationLink {
-                    option.viewToShow
-                } label: {
-                    HStack {
-                        Image(systemName: option.iconName)
-                            .frame(minWidth: 30)
-                        Headline(option.title)
-                        Spacer()
+            List {
+                Section {
+                    ForEach(viewModel.options(isLibraryAvailable: serverStatusService.isLibraryAvailable), id: \.id) { option in
+                        NavigationLink {
+                            option.viewToShow
+                        } label: {
+                            HStack {
+                                Image(systemName: option.iconName)
+                                    .frame(minWidth: 30)
+                                Headline(option.title)
+                                Spacer()
+                            }
+                        }
+                    }
+                } header: {
+                    if !serverStatusService.isLibraryAvailable {
+                        Label("Can't reach server", systemImage: "server.rack")
                     }
                 }
             }

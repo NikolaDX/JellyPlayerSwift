@@ -10,6 +10,8 @@ import SwiftUI
 struct SearchView: View {
     @State private var viewModel = ViewModel()
     @State private var songDestination: PlayerDestination?
+    @ObservedObject private var networkService = NetworkService.shared
+    @ObservedObject private var serverStatusService = ServerStatusService.shared
     
     var body: some View {
         NavigationStack {
@@ -29,7 +31,6 @@ struct SearchView: View {
             .foregroundStyle(.primary)
             .searchable(
                 text: $viewModel.searchQuery,
-                placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Search for anything..."
             )
             .submitLabel(.search)
@@ -37,6 +38,9 @@ struct SearchView: View {
             .accessibilityLabel("Search library")
             .playerDestinations(for: .search)
             .songDestination($songDestination)
+            .onChange(of: serverStatusService.isLibraryAvailable, initial: true) { _, isAvailable in
+                viewModel.includesLibrary = isAvailable
+            }
         }
     }
 

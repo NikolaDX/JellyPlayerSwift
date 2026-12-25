@@ -114,6 +114,7 @@ class JellyfinService {
         var request = URLRequest(url: url)
         request.setValue(await JellyfinClientInfo.authorizationHeader(token: token), forHTTPHeaderField: "Authorization")
         request.httpMethod = "GET"
+        request.timeoutInterval = serverRequestTimeout
         
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -233,14 +234,14 @@ class JellyfinService {
         let (_, _) = try await URLSession.shared.data(for: request)
     }
     
-    func isValidJellyfinServer(_ serverURL: String) async -> Bool {
+    func isValidJellyfinServer(_ serverURL: String, timeout: TimeInterval = 5) async -> Bool {
         guard let url = URL(string: serverURL + "/System/Info/Public") else {
             return false
         }
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.timeoutInterval = 5
+        request.timeoutInterval = timeout
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)

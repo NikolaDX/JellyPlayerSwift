@@ -19,7 +19,26 @@ extension SearchView {
             }
         }
         
-        private var debouncedQuery: String = ""
+        var includesLibrary: Bool = true {
+            didSet {
+                guard includesLibrary != oldValue else { return }
+                updateResults()
+            }
+        }
+        
+        private(set) var playlists: [Playlist] = []
+        private(set) var artists: [Artist] = []
+        private(set) var albums: [Album] = []
+        private(set) var songs: [Song] = []
+        private(set) var genres: [Genre] = []
+        private(set) var downloads: [Song] = []
+        
+        private var debouncedQuery: String = "" {
+            didSet {
+                guard debouncedQuery != oldValue else { return }
+                updateResults()
+            }
+        }
         private var searchTask: Task<Void, Never>?
         
         private func scheduleSearch() {
@@ -45,35 +64,35 @@ extension SearchView {
         var hasResults: Bool {
             !(playlists.isEmpty && artists.isEmpty && albums.isEmpty && songs.isEmpty && genres.isEmpty && downloads.isEmpty)
         }
-
-        var playlists: [Playlist] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return libraryService.playlists.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
-        }
         
-        var artists: [Artist] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return libraryService.artists.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
-        }
-        
-        var albums: [Album] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return libraryService.albums.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
-        }
-        
-        var songs: [Song] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return libraryService.songs.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
-        }
-        
-        var genres: [Genre] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return libraryService.genres.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
-        }
-        
-        var downloads: [Song] {
-            guard !debouncedQuery.isEmpty else { return [] }
-            return downloadService.downloads.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }
+        private func updateResults() {
+            let query = debouncedQuery
+            guard !query.isEmpty else {
+                playlists = []
+                artists = []
+                albums = []
+                songs = []
+                genres = []
+                downloads = []
+                return
+            }
+            
+            let matches = { (name: String) in name.localizedCaseInsensitiveContains(query) }
+            
+            if includesLibrary {
+                playlists = libraryService.playlists.filter { matches($0.Name) }
+                artists = libraryService.artists.filter { matches($0.Name) }
+                albums = libraryService.albums.filter { matches($0.Name) }
+                songs = libraryService.songs.filter { matches($0.Name) }
+                genres = libraryService.genres.filter { matches($0.Name) }
+            } else {
+                playlists = []
+                artists = []
+                albums = []
+                songs = []
+                genres = []
+            }
+            downloads = downloadService.downloads.filter { matches($0.Name) }
         }
     }
 }

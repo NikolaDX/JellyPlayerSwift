@@ -7,68 +7,25 @@
 
 import SwiftUI
 
-struct SpinningVinyl: View {
-    let song: Song
-    let isPlaying: Bool
-    @Binding var currentTime: Double
-    @Binding var isScrubbing: Bool
-
-    private enum Motion {
+@Observable
+final class VinylRotation {
+    enum Motion {
         case spinning, decelerating, stopped
     }
 
-    @State private var baseAngle: Double = 0
-    @State private var anchorDate: Date = .now
-    @State private var motion: Motion = .stopped
+    private(set) var motion: Motion = .stopped
+    var scrubOffset: Double = 0
 
-    @State private var scrubOffset: Double = 0
-    @State private var scrubStartTime: Double = 0
+    private var baseAngle: Double = 0
+    private var anchorDate: Date = .now
+    private var scrubStartOffset: Double = 0
+    private var scrubStartTime: Double = 0
 
     private let spinSpeed: Double = 20
     private let decayRate: Double = 2
-    private let decelerationDuration: Double = 2.5
     private let scrubDegreesPerSecond: Double = 3
 
-    var body: some View {
-        TimelineView(.animation(paused: motion == .stopped)) { context in
-            VinylDisc(song: song)
-                .equatable()
-                .rotationEffect(.degrees(angle(at: context.date) + scrubOffset))
-        }
-        .onAppear {
-            if isPlaying {
-                setMotion(.spinning)
-            }
-        }
-        .onChange(of: isPlaying) { _, newValue in
-            guard !isScrubbing else { return }
-            setMotion(newValue ? .spinning : .decelerating)
-        }
-        .onChange(of: isScrubbing) { _, scrubbing in
-            if scrubbing {
-                scrubStartTime = currentTime
-                setMotion(.stopped)
-            } else {
-                baseAngle += scrubOffset
-                scrubOffset = 0
-                setMotion(isPlaying ? .spinning : .stopped)
-            }
-        }
-        .onChange(of: currentTime) { _, newValue in
-            guard isScrubbing else { return }
-            withAnimation(.easeOut(duration: 0.3)) {
-                scrubOffset = (newValue - scrubStartTime) * scrubDegreesPerSecond
-            }
-        }
-        .task(id: motion) {
-            guard motion == .decelerating else { return }
-            try? await Task.sleep(for: .seconds(decelerationDuration))
-            guard !Task.isCancelled, motion == .decelerating else { return }
-            setMotion(.stopped)
-        }
-    }
-
-    private func angle(at date: Date) -> Double {
+    func angle(at date: Date) -> Double {
         let elapsed = max(0, date.timeIntervalSince(anchorDate))
         switch motion {
         case .spinning:
@@ -80,19 +37,82 @@ struct SpinningVinyl: View {
         }
     }
 
-    private func setMotion(_ newMotion: Motion) {
+    func setMotion(_ newMotion: Motion) {
         let now = Date.now
         baseAngle = angle(at: now)
         anchorDate = now
         motion = newMotion
     }
+
+    func beginScrub(at time: Double) {
+        scrubStartTime = time
+        scrubStartOffset = scrubOffset
+        setMotion(.stopped)
+    }
+
+    func scrubTarget(for time: Double) -> Double {
+        scrubStartOffset + (time - scrubStartTime) * scrubDegreesPerSecond
+    }
+}
+
+struct SpinningVinyl: View {
+    let song: Song
+    let isPlaying: Bool
+    let rotation: VinylRotation
+    @Binding var currentTime: Double
+    @Binding var isScrubbing: Bool
+
+    private let decelerationDuration: Double = 2.5
+    private let scrubAnimation: Animation = .interactiveSpring(response: 0.22, dampingFraction: 0.9)
+
+    var body: some View {
+        TimelineView(.animation(paused: rotation.motion == .stopped)) { context in
+            VinylDisc(song: song)
+                .equatable()
+                .rotationEffect(.degrees(rotation.angle(at: context.date) + rotation.scrubOffset))
+        }
+        .onAppear {
+            if isPlaying && !isScrubbing && rotation.motion != .spinning {
+                rotation.setMotion(.spinning)
+            }
+        }
+        .onChange(of: isPlaying) { _, newValue in
+            guard !isScrubbing else { return }
+            rotation.setMotion(newValue ? .spinning : .decelerating)
+        }
+        .onChange(of: isScrubbing) { _, scrubbing in
+            if scrubbing {
+                rotation.beginScrub(at: currentTime)
+            } else {
+                rotation.setMotion(isPlaying ? .spinning : .stopped)
+            }
+        }
+        .onChange(of: currentTime) { _, newValue in
+            guard isScrubbing else { return }
+            withAnimation(scrubAnimation) {
+                rotation.scrubOffset = rotation.scrubTarget(for: newValue)
+            }
+        }
+        .task(id: rotation.motion) {
+            guard rotation.motion == .decelerating else { return }
+            try? await Task.sleep(for: .seconds(decelerationDuration))
+            guard !Task.isCancelled, rotation.motion == .decelerating else { return }
+            rotation.setMotion(.stopped)
+        }
+    }
 }
 
 private struct VinylDisc: View, Equatable {
     let song: Song
+    private let hasLocalCover: Bool
+
+    init(song: Song) {
+        self.song = song
+        self.hasLocalCover = song.coverImage != nil
+    }
 
     static func == (lhs: VinylDisc, rhs: VinylDisc) -> Bool {
-        lhs.song.Id == rhs.song.Id && lhs.song.coverImageData?.count == rhs.song.coverImageData?.count
+        lhs.song.Id == rhs.song.Id && lhs.hasLocalCover == rhs.hasLocalCover
     }
 
     var body: some View {
@@ -100,9 +120,3 @@ private struct VinylDisc: View, Equatable {
             .clipShape(Circle())
     }
 }
-
-//#Preview {
-//    @Previewable @State var currentTime: Double = 0
-//    @Previewable @State var isScrubbing: Bool = false
-//    SpinningVinyl(song: Song(Id: "Id", Name: "Name", IndexNumber: 1, Album: "Album", AlbumId: "Id", RunTimeTicks: 120000, Artists: ["Artist"], Genres: ["Metal"], UserData: SongUserData(IsFavorite: false, PlayCount: 1), DateCreated: ""), isPlaying: false, currentTime: $currentTime, isScrubbing: $isScrubbing)
-//}

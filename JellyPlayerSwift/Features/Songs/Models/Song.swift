@@ -48,7 +48,6 @@ struct Song: Codable, Equatable {
     let Artists: [String]
     let Genres: [String]?
     var UserData: SongUserData
-    var coverImageData: Data?
     let DateCreated: String?
     let ImageTags: [String: String]?
     
@@ -63,7 +62,6 @@ struct Song: Codable, Equatable {
         case Artists
         case Genres
         case UserData
-        case coverImageData
         case DateCreated
         case ImageTags
     }
@@ -81,7 +79,6 @@ struct Song: Codable, Equatable {
         Artists = try container.decode([String].self, forKey: .Artists)
         Genres = try container.decodeIfPresent([String].self, forKey: .Genres)
         UserData = try container.decode(SongUserData.self, forKey: .UserData)
-        coverImageData = try container.decodeIfPresent(Data.self, forKey: .coverImageData)
         DateCreated = try container.decodeIfPresent(String.self, forKey: .DateCreated)
         ImageTags = try container.decodeIfPresent([String: String].self, forKey: .ImageTags)
     }
@@ -120,18 +117,7 @@ struct Song: Codable, Equatable {
     }
     
     var localFilePath: URL? {
-        do {
-            let documentsURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let fileURLS = try FileManager.default.contentsOfDirectory(at: documentsURL, includingPropertiesForKeys: nil)
-            
-            if fileURLS.contains(where: { $0.absoluteString.contains(Id)}) {
-                return fileURLS.first { $0.absoluteString.contains(Id) }
-            }
-        } catch {
-            print("Error fetching local file path: \(error.localizedDescription)")
-        }
-        
-        return nil
+        DownloadService.shared.localAudioURL(for: Id)
     }
     
     var hasCover: Bool {
@@ -168,8 +154,7 @@ struct Song: Codable, Equatable {
     }
     
     var coverImage: UIImage? {
-        guard let data = coverImageData else { return nil }
-        return UIImage(data: data)
+        DownloadService.shared.coverImage(for: Id)
     }
     
     var downloadURL: URL? {

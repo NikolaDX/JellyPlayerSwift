@@ -41,6 +41,7 @@ struct AlbumsDiscoBallView: View {
     @State private var viewModel = ViewModel()
     @State private var rotation = DiscoBallRotation()
     @State private var dragStart: (yaw: Double, pitch: Double)?
+    @State private var isVisible = false
 
     var rotationSpeed: Double = 4
 
@@ -63,7 +64,7 @@ struct AlbumsDiscoBallView: View {
                     let countFactor = max(1.0, sqrt(Double(viewModel.points.count) / 30.0))
                     let baseItemSize = (size * 0.18) / countFactor
 
-                    TimelineView(.animation) { timeline in
+                    TimelineView(.animation(paused: !isVisible)) { timeline in
                         let angles = rotation.angles(at: timeline.date, autoSpeed: rotationSpeed)
                         let angleY = Angle(degrees: angles.yaw).radians
                         let angleX = Angle(degrees: angles.pitch).radians
@@ -124,6 +125,8 @@ struct AlbumsDiscoBallView: View {
                 .padding()
             }
         }
+        .onAppear { isVisible = true }
+        .onDisappear { isVisible = false }
     }
 
     private var spinGesture: some Gesture {

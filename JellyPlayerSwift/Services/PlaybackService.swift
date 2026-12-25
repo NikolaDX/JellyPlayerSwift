@@ -207,18 +207,8 @@ final class PlaybackService {
               let saved = try? JSONDecoder().decode(SavedQueue.self, from: data),
               saved.queue.indices.contains(saved.currentIndex) else { return }
 
-        let covers = Dictionary(
-            DownloadService.shared.downloads.map { ($0.Id, $0.coverImageData) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let withCover = { (song: Song) -> Song in
-            var song = song
-            song.coverImageData = covers[song.Id] ?? nil
-            return song
-        }
-
-        queue = saved.queue.map(withCover)
-        defaultQueue = saved.defaultQueue.map(withCover)
+        queue = saved.queue
+        defaultQueue = saved.defaultQueue
         currentIndex = saved.currentIndex
         queueShuffled = saved.isShuffled
         currentTime = UserDefaults.standard.double(forKey: lastPlaybackPositionKey)
@@ -229,14 +219,9 @@ final class PlaybackService {
     private func saveState() {
         guard currentSong != nil else { return }
 
-        let withoutCover = { (song: Song) -> Song in
-            var song = song
-            song.coverImageData = nil
-            return song
-        }
         let saved = SavedQueue(
-            queue: queue.map(withoutCover),
-            defaultQueue: defaultQueue.map(withoutCover),
+            queue: queue,
+            defaultQueue: defaultQueue,
             currentIndex: currentIndex,
             isShuffled: queueShuffled
         )

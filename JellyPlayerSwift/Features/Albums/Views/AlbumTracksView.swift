@@ -148,7 +148,6 @@ struct AlbumTracksView: View {
                 .frame(alignment: Alignment.leading)
             }
         }
-        .clipped()
         .onChange(of: songToAdd) {
             if let _ = songToAdd {
                 showingAddToPlaylist = true

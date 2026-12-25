@@ -10,6 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @StateObject var themeService = ThemeService()
     @StateObject var languageService = LanguageService()
+    @ObservedObject var networkService = NetworkService.shared
     let playbackService = PlaybackService.shared
     
     var body: some View {
@@ -27,7 +28,17 @@ struct ContentView: View {
         .environment(\.locale, Locale(identifier: languageService.selectedLanguage.rawValue))
         .environment(\.layoutDirection, languageService.selectedLanguage == .arabic ? .rightToLeft : .leftToRight)
         .task {
-            await LibraryService.shared.loadAll(forceRefresh: true)
+            if await ServerStatusService.shared.checkServer() {
+                await LibraryService.shared.loadAll(forceRefresh: true)
+            } else {
+                await LibraryService.shared.loadAll()
+            }
+        }
+        .onChange(of: networkService.isConnected) { _, isConnected in
+            guard isConnected, ServerStatusService.shared.status == .unreachable else { return }
+            Task {
+                await ServerStatusService.shared.reconnect()
+            }
         }
     }
 }
@@ -37,7 +48,6 @@ struct AppMainView: View {
         Group {
             DownloadProgressView()
             TabsScreen()
-                .ignoresSafeArea(.keyboard, edges: .bottom)
         }
     }
 }

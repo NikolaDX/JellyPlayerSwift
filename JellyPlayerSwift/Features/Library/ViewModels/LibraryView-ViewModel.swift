@@ -12,6 +12,7 @@ struct LibraryOption {
     let title: String
     let iconName: String
     let viewToShow: AnyView
+    var isAvailableOffline: Bool = false
 }
 
 extension LibraryView {
@@ -24,7 +25,11 @@ extension LibraryView {
             LibraryOption(title: "Songs", iconName: "music.note", viewToShow: AnyView(SongsLibraryView())),
             LibraryOption(title: "Genres", iconName: "guitars", viewToShow: AnyView(GenresView())),
             LibraryOption(title: "Favorites", iconName: "star", viewToShow: AnyView(FavoritesView())),
-            LibraryOption(title: "Downloaded", iconName: "arrow.down.circle", viewToShow: AnyView(DownloadedView()))
+            LibraryOption(title: "Downloaded", iconName: "arrow.down.circle", viewToShow: AnyView(DownloadedView()), isAvailableOffline: true)
         ]
+
+        func options(isLibraryAvailable: Bool) -> [LibraryOption] {
+            isLibraryAvailable ? libraryOptions : libraryOptions.filter(\.isAvailableOffline)
+        }
     }
 }

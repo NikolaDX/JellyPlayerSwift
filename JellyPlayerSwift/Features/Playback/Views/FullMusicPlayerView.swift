@@ -13,8 +13,9 @@ struct FullMusicPlayerView: View {
     @Environment(PlayerNavigation.self) private var navigation: PlayerNavigation?
 
     @State private var viewModel = ViewModel()
-    @State private var lastHapticTime: Double = 0
     @State private var discDragOffset: CGFloat = 0
+    @State private var vinylRotation = VinylRotation()
+    @Namespace private var vinylNamespace
 
     private var foreground: Color {
         viewModel.coverDominantColor.readableForeground
@@ -27,7 +28,7 @@ struct FullMusicPlayerView: View {
             ZStack {
                 if viewModel.panel == .player {
                     playerPanel
-                        .transition(.move(edge: .leading).combined(with: .opacity))
+                        .transition(PanelTransition(scale: 0.94, offsetY: -12))
                 } else {
                     VStack(spacing: 0) {
                         compactHeader
@@ -36,7 +37,7 @@ struct FullMusicPlayerView: View {
                         panelContent
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .transition(PanelTransition(scale: 1.03, offsetY: 24))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,11 +53,6 @@ struct FullMusicPlayerView: View {
         .onChange(of: viewModel.currentSong) {
             withAnimation {
                 viewModel.updateDominantColor()
-            }
-        }
-        .onChange(of: viewModel.sliderTime) {
-            if viewModel.isEditing {
-                triggerScrubHaptic()
             }
         }
         .onChange(of: scenePhase) {
@@ -89,8 +85,8 @@ struct FullMusicPlayerView: View {
         HStack(spacing: 12) {
             if let song = viewModel.currentSong {
                 vinyl(for: song)
+                    .matchedGeometryEffect(id: song.Id, in: vinylNamespace)
                     .frame(width: 64, height: 64)
-                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
             }
 
             songInfoMenu {
@@ -139,8 +135,8 @@ struct FullMusicPlayerView: View {
 
             if let song = viewModel.currentSong {
                 vinyl(for: song)
+                    .matchedGeometryEffect(id: song.Id, in: vinylNamespace)
                     .aspectRatio(1, contentMode: .fit)
-                    .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
                     .padding(.horizontal, 8)
                     .offset(x: discDragOffset)
                     .contentShape(Circle())
@@ -183,10 +179,10 @@ struct FullMusicPlayerView: View {
             EmptyView()
         case .lyrics:
             LyricsView(accentColor: foreground)
-                .transition(.opacity)
+                .transition(PanelTransition(scale: 0.98, offsetY: 8))
         case .queue:
             QueueView(accentColor: foreground)
-                .transition(.opacity)
+                .transition(PanelTransition(scale: 0.98, offsetY: 8))
         }
     }
 
@@ -194,6 +190,7 @@ struct FullMusicPlayerView: View {
         SpinningVinyl(
             song: song,
             isPlaying: viewModel.isPlaying,
+            rotation: vinylRotation,
             currentTime: $viewModel.sliderTime,
             isScrubbing: $viewModel.isEditing
         )
@@ -213,60 +210,11 @@ struct FullMusicPlayerView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
-            progressBar
+            PlaybackProgressBar(viewModel: viewModel, foreground: foreground)
             transportControls
             bottomBar
         }
         .padding(.top, 8)
-    }
-
-    private var progressBar: some View {
-        VStack(spacing: 4) {
-            Slider(value: $viewModel.sliderTime, in: 0...max(viewModel.duration, 1), onEditingChanged: { editing in
-                if !editing {
-                    viewModel.seek(to: viewModel.sliderTime)
-                    viewModel.isEditing = false
-                } else {
-                    viewModel.isEditing = true
-                }
-            })
-            .onChange(of: viewModel.currentTime) {
-                if !viewModel.isEditing {
-                    viewModel.sliderTime = viewModel.currentTime
-                }
-            }
-            .tint(foreground)
-            .accessibilityLabel("Playback position")
-            .accessibilityValue(viewModel.formattedCurrentTime)
-            .accessibilityHint("Swipe up or down with one finger to adjust playback position")
-            .accessibilityAdjustableAction { direction in
-                let step = 5.0
-                switch direction {
-                case .increment:
-                    let newTime = min(viewModel.sliderTime + step, viewModel.duration)
-                    viewModel.seek(to: newTime)
-                    viewModel.sliderTime = newTime
-                case .decrement:
-                    let newTime = max(viewModel.sliderTime - step, 0)
-                    viewModel.seek(to: newTime)
-                    viewModel.sliderTime = newTime
-                default:
-                    break
-                }
-            }
-
-            HStack {
-                Text(viewModel.formattedCurrentTime)
-                    .accessibilityLabel("Current progress: \(viewModel.formattedCurrentTime)")
-
-                Spacer()
-
-                Text(viewModel.formattedDuration)
-                    .accessibilityLabel("Song duration: \(viewModel.formattedDuration)")
-            }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
-        }
     }
 
     private var transportControls: some View {
@@ -347,13 +295,80 @@ struct FullMusicPlayerView: View {
             withAnimation(.easeInOut) { discDragOffset = 0 }
         }
     }
+}
 
-    private func triggerScrubHaptic() {
-        let interval = 2.0
-        guard abs(viewModel.sliderTime - lastHapticTime) >= interval else { return }
-        lastHapticTime = viewModel.sliderTime
-        let generator = UIImpactFeedbackGenerator(style: .light)
-        generator.impactOccurred()
+private struct PanelTransition: Transition {
+    let scale: CGFloat
+    let offsetY: CGFloat
+
+    func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .scaleEffect(phase.isIdentity ? 1 : scale)
+            .offset(y: phase.isIdentity ? 0 : offsetY)
+            .opacity(phase.isIdentity ? 1 : 0)
+    }
+}
+
+private struct PlaybackProgressBar: View {
+    @Bindable var viewModel: FullMusicPlayerView.ViewModel
+    let foreground: Color
+
+    private let hapticInterval: Double = 2
+
+    private var hapticStep: Int {
+        Int(viewModel.sliderTime / hapticInterval)
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            Slider(value: $viewModel.sliderTime, in: 0...max(viewModel.duration, 1), onEditingChanged: { editing in
+                if !editing {
+                    viewModel.seek(to: viewModel.sliderTime)
+                    viewModel.isEditing = false
+                } else {
+                    viewModel.isEditing = true
+                }
+            })
+            .onChange(of: viewModel.currentTime) {
+                if !viewModel.isEditing {
+                    viewModel.sliderTime = viewModel.currentTime
+                }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: hapticStep) { _, _ in
+                viewModel.isEditing
+            }
+            .tint(foreground)
+            .accessibilityLabel("Playback position")
+            .accessibilityValue(viewModel.formattedCurrentTime)
+            .accessibilityHint("Swipe up or down with one finger to adjust playback position")
+            .accessibilityAdjustableAction { direction in
+                let step = 5.0
+                switch direction {
+                case .increment:
+                    let newTime = min(viewModel.sliderTime + step, viewModel.duration)
+                    viewModel.seek(to: newTime)
+                    viewModel.sliderTime = newTime
+                case .decrement:
+                    let newTime = max(viewModel.sliderTime - step, 0)
+                    viewModel.seek(to: newTime)
+                    viewModel.sliderTime = newTime
+                default:
+                    break
+                }
+            }
+
+            HStack {
+                Text(viewModel.formattedCurrentTime)
+                    .accessibilityLabel("Current progress: \(viewModel.formattedCurrentTime)")
+
+                Spacer()
+
+                Text(viewModel.formattedDuration)
+                    .accessibilityLabel("Song duration: \(viewModel.formattedDuration)")
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundStyle(.secondary)
+        }
     }
 }
 
