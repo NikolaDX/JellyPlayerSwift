@@ -16532,6 +16532,9 @@
         }
       }
     },
+    "Search Your Library" : {
+
+    },
     "Select an accent color" : {
       "localizations" : {
         "ar" : {
@@ -20094,6 +20097,9 @@
           }
         }
       }
+    },
+    "Type a song, album, artist, playlist or genre to start searching." : {
+
     },
     "Username" : {
       "extractionState" : "manual",

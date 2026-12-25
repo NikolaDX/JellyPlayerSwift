@@ -103,7 +103,8 @@ struct SongsView: View {
                         ContextButton(isDestructive: false, text: "Instant mix", systemImage: "safari") {
                             Task {
                                 let songsToPlay = await SongsService().generateInstantMix(songId: song.Id)
-                                PlaybackService.shared.playAndBuildQueue(songsToPlay[0], songsToPlay: songsToPlay)
+                                guard let first = songsToPlay.first else { return }
+                                PlaybackService.shared.playAndBuildQueue(first, songsToPlay: songsToPlay)
                             }
                         }
                         .accessibilityHint("Create mix based on this song")

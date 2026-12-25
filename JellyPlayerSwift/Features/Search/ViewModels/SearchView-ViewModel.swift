@@ -38,6 +38,14 @@ extension SearchView {
             }
         }
         
+        var hasQuery: Bool {
+            !debouncedQuery.isEmpty
+        }
+
+        var hasResults: Bool {
+            !(playlists.isEmpty && artists.isEmpty && albums.isEmpty && songs.isEmpty && genres.isEmpty && downloads.isEmpty)
+        }
+
         var playlists: [Playlist] {
             guard !debouncedQuery.isEmpty else { return [] }
             return libraryService.playlists.filter { $0.Name.localizedCaseInsensitiveContains(debouncedQuery) }

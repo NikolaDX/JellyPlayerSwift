@@ -56,7 +56,8 @@ extension AlbumTracksView {
         
         func shufflePlay() {
             let shuffledSongs = songs.shuffled()
-            PlaybackService.shared.playAndBuildQueue(shuffledSongs[0], songsToPlay: shuffledSongs)
+            guard let first = shuffledSongs.first else { return }
+            PlaybackService.shared.playAndBuildQueue(first, songsToPlay: shuffledSongs)
         }
         
         func formatTime(_ time: Double) -> String {
@@ -88,7 +89,8 @@ extension AlbumTracksView {
         func generateInstantMix(_ song: Song) {
             Task {
                 let songsToPlay = await SongsService().generateInstantMix(songId: song.Id)
-                PlaybackService.shared.playAndBuildQueue(songsToPlay[0], songsToPlay: songsToPlay)
+                guard let first = songsToPlay.first else { return }
+                PlaybackService.shared.playAndBuildQueue(first, songsToPlay: songsToPlay)
             }
         }
     }

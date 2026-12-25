@@ -40,9 +40,11 @@ class DownloadService: NSObject, ObservableObject, URLSessionDownloadDelegate {
         if downloadingSongs.contains(song.Id) { return }
         
         if song.localFilePath != nil { return }
-        
+
+        guard let downloadURL = song.downloadURL else { return }
+
         downloadingSongs.insert(song.Id)
-        let task = backgroundSession.downloadTask(with: song.downloadURL!)
+        let task = backgroundSession.downloadTask(with: downloadURL)
         downloadTasks[task] = song
         downloadProgress[task.taskIdentifier] = 0
         task.resume()
@@ -52,10 +54,10 @@ class DownloadService: NSObject, ObservableObject, URLSessionDownloadDelegate {
     }
     
     func removeDownload(_ download: Song) {
-        let fileURL = download.localFilePath!
-
         do {
-            try fileManager.removeItem(at: fileURL)
+            if let fileURL = download.localFilePath {
+                try fileManager.removeItem(at: fileURL)
+            }
             downloads.removeAll(where: { $0.Id == download.Id})
             saveDownloads(songs: downloads)
         } catch {

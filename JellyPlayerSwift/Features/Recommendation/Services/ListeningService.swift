@@ -19,9 +19,9 @@ final class ListeningService {
     
     private func observePlayback() {
         NotificationCenter.default.publisher(for: .songPlaybackFinished)
-            .compactMap { $0.object as? Song }
-            .sink { song in
-                HistoryService.shared.logEvent(for: song)
+            .compactMap { $0.object as? FinishedPlayback }
+            .sink { playback in
+                HistoryService.shared.logEvent(for: playback.song, percentListened: playback.percentListened)
                 TrainingSchedulerService.shared.newEventAdded()
             }
             .store(in: &cancellables)

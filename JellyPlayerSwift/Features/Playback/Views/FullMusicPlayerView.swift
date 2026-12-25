@@ -15,8 +15,6 @@ struct FullMusicPlayerView: View {
     @State private var lastHapticTime: Double = 0
     @State private var discDragOffset: CGFloat = 0
 
-    @Namespace private var artworkNamespace
-
     private var foreground: Color {
         viewModel.coverDominantColor.readableForeground
     }
@@ -25,22 +23,28 @@ struct FullMusicPlayerView: View {
         VStack(spacing: 0) {
             grabber
 
-            if viewModel.panel == .player {
-                playerPanel
-            } else {
-                compactHeader
-                    .padding(.top, 8)
+            ZStack {
+                if viewModel.panel == .player {
+                    playerPanel
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                } else {
+                    VStack(spacing: 0) {
+                        compactHeader
+                            .padding(.top, 8)
 
-                panelContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        panelContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             controls
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 8)
         .foregroundStyle(foreground)
-        .gesture(VerticalFlickGesture(isEnabled: viewModel.panel == .player) { dismiss() })
         .background {
             GradientView(color: viewModel.coverDominantColor)
         }
@@ -85,7 +89,6 @@ struct FullMusicPlayerView: View {
             if let song = viewModel.currentSong {
                 vinyl(for: song)
                     .frame(width: 64, height: 64)
-                    .matchedGeometryEffect(id: "artwork", in: artworkNamespace)
                     .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
             }
 
@@ -114,7 +117,6 @@ struct FullMusicPlayerView: View {
             if let song = viewModel.currentSong {
                 vinyl(for: song)
                     .aspectRatio(1, contentMode: .fit)
-                    .matchedGeometryEffect(id: "artwork", in: artworkNamespace)
                     .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
                     .padding(.horizontal, 8)
                     .offset(x: discDragOffset)
@@ -364,49 +366,6 @@ private struct HorizontalPanGesture: UIGestureRecognizerRepresentable {
             guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.x) > abs(velocity.y)
-        }
-    }
-}
-
-private struct VerticalFlickGesture: UIGestureRecognizerRepresentable {
-    let isEnabled: Bool
-    let onFlick: () -> Void
-
-    private let minimumVelocity: CGFloat = 800
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator {
-        Coordinator()
-    }
-
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let recognizer = UIPanGestureRecognizer()
-        recognizer.delegate = context.coordinator
-        recognizer.cancelsTouchesInView = false
-        recognizer.isEnabled = isEnabled
-        return recognizer
-    }
-
-    func updateUIGestureRecognizer(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        recognizer.isEnabled = isEnabled
-    }
-
-    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
-        guard recognizer.state == .ended else { return }
-        let velocity = recognizer.velocity(in: recognizer.view)
-        if velocity.y > minimumVelocity && velocity.y > abs(velocity.x) {
-            onFlick()
-        }
-    }
-
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return true }
-            let velocity = pan.velocity(in: pan.view)
-            return velocity.y > 0 && velocity.y > abs(velocity.x)
-        }
-
-        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
-            true
         }
     }
 }

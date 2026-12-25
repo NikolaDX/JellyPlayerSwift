@@ -6,76 +6,6 @@
 //
 
 import SwiftUI
-import CoreMotion
-
-@Observable
-final class MotionManager {
-    private(set) var pitch: Double = 0
-    private(set) var roll: Double = 0
-    
-    private var referenceGravityX: Double = 0
-    private var referenceGravityY: Double = 0
-
-    private var lastGravity: CMAcceleration?
-    private var hasCalibrated = false
-
-    private var stillSince: Date?
-    private let movementThreshold = 0.015
-    private let recalibrationDelay: TimeInterval = 2.5
-
-    private let manager = CMMotionManager()
-    private let smoothing = 0.2
-
-    func start() {
-        guard manager.isDeviceMotionAvailable else { return }
-        manager.deviceMotionUpdateInterval = 1.0 / 60.0
-        
-        hasCalibrated = false
-        lastGravity = nil
-        stillSince = nil
-
-        manager.startDeviceMotionUpdates(using: .xArbitraryZVertical, to: .main) { [weak self] data, _ in
-            guard let self, let data else { return }
-            
-            let gravity = data.gravity
-
-            if !hasCalibrated {
-                referenceGravityX = gravity.x
-                referenceGravityY = gravity.y
-                hasCalibrated = true
-            }
-
-            if let lastGravity {
-                let movement =
-                    abs(gravity.x - lastGravity.x) +
-                    abs(gravity.y - lastGravity.y)
-
-                if movement < movementThreshold {
-                    if stillSince == nil {
-                        stillSince = Date()
-                    } else if Date().timeIntervalSince(stillSince!) >= recalibrationDelay {
-                        referenceGravityX += (gravity.x - referenceGravityX) * 0.01
-                        referenceGravityY += (gravity.y - referenceGravityY) * 0.01
-                    }
-                } else {
-                    stillSince = nil
-                }
-            }
-
-            lastGravity = gravity
-
-            let targetRoll = (gravity.x - referenceGravityX) * 80
-            let targetPitch = -(gravity.y - referenceGravityY) * 80
-
-            roll += (targetRoll - roll) * smoothing
-            pitch += (targetPitch - pitch) * smoothing
-        }
-    }
-
-    func stop() {
-        manager.stopDeviceMotionUpdates()
-    }
-}
 
 struct SpherePoint: Identifiable {
     let id: String
@@ -85,15 +15,36 @@ struct SpherePoint: Identifiable {
     let baseZ: Double
 }
 
+private struct DiscoBallRotation {
+    static let decay = 2.5
+
+    var yaw: Double = 0
+    var pitch: Double = 0
+    var velocityYaw: Double = 0
+    var velocityPitch: Double = 0
+    var releasedAt: Date = .now
+    var isDragging = false
+
+    func angles(at date: Date, autoSpeed: Double) -> (yaw: Double, pitch: Double) {
+        guard !isDragging else { return (yaw, pitch) }
+        let elapsed = max(0, date.timeIntervalSince(releasedAt))
+        let glide = (1 - exp(-Self.decay * elapsed)) / Self.decay
+        return (
+            yaw + velocityYaw * glide + autoSpeed * elapsed,
+            pitch + velocityPitch * glide
+        )
+    }
+}
+
 struct AlbumsDiscoBallView: View {
     @Namespace private var albumViewAnimation
     @State private var viewModel = ViewModel()
-    @State private var motion = MotionManager()
+    @State private var rotation = DiscoBallRotation()
+    @State private var dragStart: (yaw: Double, pitch: Double)?
 
     var rotationSpeed: Double = 4
 
-    private let rollSensitivity = 1.2
-    private let pitchSensitivity = 1.2
+    private let dragSensitivity = 0.4
 
     init(rotationSpeed: Double = 4) {
         self.rotationSpeed = rotationSpeed
@@ -113,9 +64,9 @@ struct AlbumsDiscoBallView: View {
                     let baseItemSize = (size * 0.18) / countFactor
 
                     TimelineView(.animation) { timeline in
-                        let autoYDegrees = timeline.date.timeIntervalSinceReferenceDate * rotationSpeed
-                        let angleY = Angle(degrees: motion.roll * rollSensitivity + autoYDegrees).radians
-                        let angleX = Angle(degrees: motion.pitch * pitchSensitivity).radians
+                        let angles = rotation.angles(at: timeline.date, autoSpeed: rotationSpeed)
+                        let angleY = Angle(degrees: angles.yaw).radians
+                        let angleX = Angle(degrees: angles.pitch).radians
 
                         let projected = viewModel.points.map { pt -> (SpherePoint, CGPoint, CGFloat, CGFloat) in
                             let cosY = cos(angleY), sinY = sin(angleY)
@@ -168,11 +119,36 @@ struct AlbumsDiscoBallView: View {
                     }
                 }
                 .aspectRatio(1, contentMode: .fit)
+                .contentShape(.circle)
+                .highPriorityGesture(spinGesture)
                 .padding()
             }
         }
-        .onAppear { motion.start() }
-        .onDisappear { motion.stop() }
+    }
+
+    private var spinGesture: some Gesture {
+        DragGesture(minimumDistance: 8)
+            .onChanged { value in
+                if dragStart == nil {
+                    let current = rotation.angles(at: .now, autoSpeed: rotationSpeed)
+                    dragStart = current
+                    rotation.isDragging = true
+                }
+                guard let dragStart else { return }
+                rotation.yaw = dragStart.yaw - value.translation.width * dragSensitivity * yawDirection(for: dragStart.pitch)
+                rotation.pitch = dragStart.pitch - value.translation.height * dragSensitivity
+            }
+            .onEnded { value in
+                rotation.velocityYaw = -value.velocity.width * dragSensitivity * yawDirection(for: dragStart?.pitch ?? rotation.pitch)
+                rotation.velocityPitch = -value.velocity.height * dragSensitivity
+                rotation.releasedAt = .now
+                rotation.isDragging = false
+                dragStart = nil
+            }
+    }
+
+    private func yawDirection(for pitch: Double) -> Double {
+        cos(Angle(degrees: pitch).radians) >= 0 ? 1 : -1
     }
 }
 

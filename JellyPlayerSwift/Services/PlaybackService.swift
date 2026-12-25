@@ -253,7 +253,11 @@ final class PlaybackService {
         AudioAnalysisService.shared.finalizeAndSave()
 
         if let current = currentSong, player.currentItem != nil {
-            NotificationCenter.default.post(name: .songPlaybackFinished, object: current)
+            let percentListened = duration > 0 ? min(currentTime / duration, 1.0) : 1.0
+            NotificationCenter.default.post(
+                name: .songPlaybackFinished,
+                object: FinishedPlayback(song: current, percentListened: percentListened)
+            )
         }
 
         let now = Date.now

@@ -22,17 +22,11 @@ class HistoryService {
     
     private init() {}
     
-    func logEvent(for song: Song) {
+    func logEvent(for song: Song, percentListened: Double) {
         queue.async(flags: .barrier) {
             var currentHistory = self.fetchLocalHistoryInternal()
             let currentHour = Calendar.current.component(.hour, from: Date())
-            
-            let currentTime = PlaybackService.shared.currentTime
-            
-            let totalDuration = PlaybackService.shared.duration
-            
-            let ratio = totalDuration > 0 ? min(currentTime / totalDuration, 1.0) : 1.0
-            
+
             let latitude = LocationService.shared.location?.latitude ?? 0
             let longitude = LocationService.shared.location?.longitude ?? 0
             
@@ -54,7 +48,7 @@ class HistoryService {
             let newEvent = ListeningEvent(
                 songId: song.Id,
                 hourOfDay: currentHour,
-                percentListened: ratio,
+                percentListened: percentListened,
                 playCount: song.UserData.PlayCount + 1,
                 isFavorite: song.UserData.IsFavorite,
                 latitude: latitude,
