@@ -34,6 +34,7 @@ extension FullMusicPlayerView {
         var isFavorite: Bool {
             LibraryService.shared.isFavorite(songId: currentSong?.Id ?? "")
         }
+
         
         func updateDominantColor() {
             if let image = currentSong?.coverImage {

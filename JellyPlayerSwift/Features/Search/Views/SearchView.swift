@@ -9,6 +9,7 @@ import SwiftUI
 
 struct SearchView: View {
     @State private var viewModel = ViewModel()
+    @State private var songDestination: PlayerDestination?
     
     var body: some View {
         NavigationStack {
@@ -34,6 +35,8 @@ struct SearchView: View {
             .submitLabel(.search)
             .onSubmit(of: .search) { }
             .accessibilityLabel("Search library")
+            .playerDestinations(for: .search)
+            .songDestination($songDestination)
         }
     }
 
@@ -103,6 +106,9 @@ struct SearchView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Song: \(song.Name)")
                         .accessibilityHint("Double-tap to play this song")
+                        .contextMenu {
+                            SongNavigationButtons(song: song) { songDestination = $0 }
+                        }
                     }
                 }
                 
@@ -135,6 +141,9 @@ struct SearchView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityLabel("Song: \(song.Name)")
                         .accessibilityHint("Double-tap to play this song")
+                        .contextMenu {
+                            SongNavigationButtons(song: song) { songDestination = $0 }
+                        }
                     }
                 }
             }

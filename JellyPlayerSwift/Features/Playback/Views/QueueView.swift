@@ -8,6 +8,9 @@
 import SwiftUI
 
 struct QueueView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(PlayerNavigation.self) private var navigation: PlayerNavigation?
+
     @State private var viewModel = ViewModel()
     let accentColor: Color
     
@@ -35,6 +38,11 @@ struct QueueView: View {
                                 viewModel.removeFromQueue(index: index)
                             }
                             .accessibilityHint("Remove this song from queue")
+
+                            SongNavigationButtons(song: viewModel.queue[index]) { destination in
+                                navigation?.open(destination)
+                                dismiss()
+                            }
                         }
                     }
                     .onDelete { indexSet in

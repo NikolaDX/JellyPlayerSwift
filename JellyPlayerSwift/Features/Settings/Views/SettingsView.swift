@@ -159,6 +159,7 @@ struct SettingsView: View {
                 .padding(20)
             }
             .navigationTitle("Settings")
+            .playerDestinations(for: .settings)
         }
     }
 }

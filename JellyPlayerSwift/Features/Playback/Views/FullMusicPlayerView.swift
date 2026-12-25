@@ -10,6 +10,7 @@ import SwiftUI
 struct FullMusicPlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(PlayerNavigation.self) private var navigation: PlayerNavigation?
 
     @State private var viewModel = ViewModel()
     @State private var lastHapticTime: Double = 0
@@ -92,20 +93,42 @@ struct FullMusicPlayerView: View {
                     .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
             }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(viewModel.title)
-                    .font(.headline)
-                    .lineLimit(1)
+            songInfoMenu {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(viewModel.title)
+                        .font(.headline)
+                        .lineLimit(1)
 
-                Text(viewModel.artist)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    Text(viewModel.artist)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
             favoriteButton
         }
+    }
+
+    private func songInfoMenu<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+        Menu {
+            if let song = viewModel.currentSong {
+                SongNavigationButtons(song: song) { destination in
+                    navigate(to: destination)
+                }
+            }
+        } label: {
+            label()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Double-tap to go to the album or artist")
+    }
+
+    private func navigate(to destination: PlayerDestination) {
+        navigation?.open(destination)
+        dismiss()
     }
 
     // MARK: - Panels
@@ -128,22 +151,23 @@ struct FullMusicPlayerView: View {
             Spacer(minLength: 16)
 
             HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(viewModel.title)
-                        .font(.title3.bold())
-                        .lineLimit(1)
+                songInfoMenu {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(viewModel.title)
+                            .font(.title3.bold())
+                            .lineLimit(1)
 
-                    Text(viewModel.artist)
-                        .font(.title3)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        Text(viewModel.artist)
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
 
-                    Text(viewModel.album)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        Text(viewModel.album)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 favoriteButton
             }

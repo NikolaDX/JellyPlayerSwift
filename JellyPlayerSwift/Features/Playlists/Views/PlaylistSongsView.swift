@@ -14,6 +14,7 @@ struct PlaylistSongsView: View {
     @State private var songToAdd: Song? = nil
     @State private var songToRemove: Song? = nil
     @State private var showingRemoveDownloadAlert: Bool = false
+    @State private var songDestination: PlayerDestination?
     @State private var songToRemoveFromPlaylist: Song? = nil
     @State private var showingRemoveFromPlaylist: Bool = false
     @StateObject private var favoritesService: FavoritesService
@@ -80,6 +81,8 @@ struct PlaylistSongsView: View {
                                     viewModel.generateInstantMix(songId: song.Id)
                                 }
                                 .accessibilityHint("Create mix based on this song")
+
+                                SongNavigationButtons(song: song) { songDestination = $0 }
                             }
                     }
                     .accessibilityLabel("Song: \(song.Name) by \(song.Artists.joined(separator: ", "))")
@@ -196,6 +199,7 @@ struct PlaylistSongsView: View {
                 Text("Are you sure you want to remove \"\(song.Name)\" from this playlist?")
             }
         }
+        .songDestination($songDestination)
         .task {
             viewModel.fetchSongs()
         }

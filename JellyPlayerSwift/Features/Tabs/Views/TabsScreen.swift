@@ -9,6 +9,7 @@ import SwiftUI
 
 struct TabsScreen: View {
     @State private var playbackService = PlaybackService.shared
+    @State private var navigation = PlayerNavigation()
     @Namespace private var playerNamespace
 
     private var showsMiniPlayer: Bool {
@@ -27,28 +28,30 @@ struct TabsScreen: View {
     }
 
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house.fill") {
+        TabView(selection: $navigation.selectedTab) {
+            Tab("Home", systemImage: "house.fill", value: AppTab.home) {
                 HomeScreenView()
             }
             
-            Tab("Library", systemImage: "music.note") {
+            Tab("Library", systemImage: "music.note", value: AppTab.library) {
                 LibraryView()
             }
             
-            Tab("Settings", systemImage: "gear") {
+            Tab("Settings", systemImage: "gear", value: AppTab.settings) {
                 SettingsView()
             }
             
-            Tab("Search", systemImage: "magnifyingglass", role: .search) {
+            Tab("Search", systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
                 SearchView()
             }
         }
+        .environment(navigation)
         .tabViewSearchActivation(.searchTabSelection)
         .tabBarMinimizeBehavior(playbackService.currentSong != nil ? .onScrollDown : .never)
         .modifier(MiniPlayerAccessory(isEnabled: showsMiniPlayer, namespace: playerNamespace))
         .fullScreenCover(isPresented: isPlayerExpanded) {
             FullMusicPlayerView()
+                .environment(navigation)
                 .navigationTransition(.zoom(sourceID: MiniPlayerAccessory.transitionID, in: playerNamespace))
         }
     }

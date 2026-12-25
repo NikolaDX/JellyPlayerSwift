@@ -19,15 +19,13 @@ extension PlaylistSongsView {
         private var favoritesService: FavoritesService
         private var downloadService: DownloadService
         
-        var lastFetched: Date?
-        let cacheLifetime: TimeInterval = 300
-        
         let playlist: Playlist
         
         init(playlist: Playlist, favoritesService: FavoritesService, downloadService: DownloadService) {
             self.playlist = playlist
             self.favoritesService = favoritesService
             self.downloadService = downloadService
+            self.songs = LibraryService.shared.playlistSongs(for: playlist.Id) ?? []
         }
         
         var selectedSortOption: String = "PlaylistOrder"
@@ -70,18 +68,20 @@ extension PlaylistSongsView {
         }
         
         func fetchSongs(forceRefresh: Bool = false) {
-            if !forceRefresh,
-                let lastFetched,
-                Date().timeIntervalSince(lastFetched) < cacheLifetime,
-                !songs.isEmpty {
+            if !forceRefresh, let cachedSongs = LibraryService.shared.playlistSongs(for: playlist.Id) {
+                songs = cachedSongs
+                Task { @MainActor in
+                    await fetchSuggestions()
+                }
                 return
             }
             
-            isLoading = true
+            isLoading = songs.isEmpty
             let playlistsService = PlaylistsService()
             Task { @MainActor in
-                songs = await playlistsService.fetchPlaylistSongs(playlistId: playlist.Id)
-                self.lastFetched = Date()
+                let fetchedSongs = await playlistsService.fetchPlaylistSongs(playlistId: playlist.Id)
+                songs = fetchedSongs
+                LibraryService.shared.setPlaylistSongIds(fetchedSongs.map(\.Id), for: playlist.Id)
                 withAnimation {
                     isLoading = false
                 }
@@ -155,9 +155,7 @@ extension PlaylistSongsView {
         func fetchSuggestions() async {
             isLoadingSuggestions = true
             
-            let songsService = SongsService()
-            
-            let candidatePool = (try? await songsService.fetchAllSongs()) ?? []
+            let candidatePool = LibraryService.shared.songs
             
             let existingSongIds = Set(songs.map { $0.Id })
             
@@ -203,7 +201,6 @@ extension PlaylistSongsView {
         
         func appendSongs(_ newSongs: [Song]) {
             songs.append(contentsOf: newSongs)
-            LibraryService.shared.adjustPlaylistSongCount(id: playlist.Id, by: newSongs.count)
         }
     }
 }

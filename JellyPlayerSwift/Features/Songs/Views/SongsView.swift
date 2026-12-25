@@ -20,6 +20,7 @@ struct SongsView: View {
     @State private var songToAdd: Song? = nil
     @State private var songToRemove: Song? = nil
     @State private var showingRemoveDownloadAlert: Bool = false
+    @State private var songDestination: PlayerDestination?
     
     private var filteredSongs: [Song] {
         filterText.isEmpty ? sortedSongs : sortedSongs.filter {
@@ -108,6 +109,8 @@ struct SongsView: View {
                             }
                         }
                         .accessibilityHint("Create mix based on this song")
+
+                        SongNavigationButtons(song: song) { songDestination = $0 }
                     }
             }
             .foregroundStyle(.primary)
@@ -160,6 +163,7 @@ struct SongsView: View {
             .accessibilityLabel("Shuffle")
             .accessibilityHint("Shuffle all songs")
         }
+        .songDestination($songDestination)
         .alert("Remove download", isPresented: $showingRemoveDownloadAlert, presenting: songToRemove) { song in
             Button("Remove", role: .destructive) {
                 downloadService.removeDownload(song)

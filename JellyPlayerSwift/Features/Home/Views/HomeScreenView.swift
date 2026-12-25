@@ -31,6 +31,7 @@ struct HomeScreenView: View {
                 }
             }
             .navigationTitle("JellyPlayer")
+            .playerDestinations(for: .home)
         }
     }
 }

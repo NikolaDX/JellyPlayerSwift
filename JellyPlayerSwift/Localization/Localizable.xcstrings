@@ -6074,6 +6074,9 @@
         }
       }
     },
+    "Double-tap to go to the album or artist" : {
+
+    },
     "Double-tap to play" : {
       "localizations" : {
         "ar" : {
@@ -8637,6 +8640,15 @@
           }
         }
       }
+    },
+    "Go to %@" : {
+
+    },
+    "Go to Album" : {
+
+    },
+    "Go to Artist" : {
+
     },
     "Great!" : {
       "localizations" : {

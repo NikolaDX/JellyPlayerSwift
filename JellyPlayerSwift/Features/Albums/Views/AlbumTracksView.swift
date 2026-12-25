@@ -12,6 +12,7 @@ struct AlbumTracksView: View {
     @State private var viewModel: ViewModel
     @State private var songToRemove: Song? = nil
     @State private var showingRemoveDownloadAlert: Bool = false
+    @State private var songDestination: PlayerDestination?
     @State private var songToAdd: Song? = nil
     @State private var showingAddToPlaylist: Bool = false
     @StateObject private var favoritesService: FavoritesService
@@ -136,6 +137,8 @@ struct AlbumTracksView: View {
                                             viewModel.generateInstantMix(song)
                                         }
                                         .accessibilityHint("Create mix based on this song")
+
+                                        SongNavigationButtons(song: song, showsAlbum: false) { songDestination = $0 }
                                     }
                             }
                         }
@@ -154,6 +157,7 @@ struct AlbumTracksView: View {
         .sheet(isPresented: $showingAddToPlaylist) {
             AddSongToPlaylistView(songToAdd!)
         }
+        .songDestination($songDestination)
         .alert("Remove download", isPresented: $showingRemoveDownloadAlert, presenting: songToRemove) { song in
             Button("Remove", role: .destructive) {
                 downloadService.removeDownload(song)

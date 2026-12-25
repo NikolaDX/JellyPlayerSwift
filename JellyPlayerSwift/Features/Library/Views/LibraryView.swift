@@ -25,6 +25,7 @@ struct LibraryView: View {
                 }
             }
             .navigationTitle("Library")
+            .playerDestinations(for: .library)
         }
     }
 }

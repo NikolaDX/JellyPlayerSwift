@@ -32,15 +32,27 @@ class PlaylistsService {
         ])
         var playlists = try JSONDecoder().decode(PlaylistResponse.self, from: data).Items
 
+        let songIdsByPlaylist = await withTaskGroup(of: (String, [String]).self) { group in
+            for playlist in playlists {
+                group.addTask {
+                    (playlist.Id, await self.fetchPlaylistSongs(playlistId: playlist.Id).map(\.Id))
+                }
+            }
+
+            var result: [String: [String]] = [:]
+            for await (playlistId, songIds) in group {
+                result[playlistId] = songIds
+            }
+            return result
+        }
+
         for i in playlists.indices {
-            playlists[i].NumberOfSongs = await fetchPlaylistCount(for: playlists[i].Id)
+            let songIds = songIdsByPlaylist[playlists[i].Id] ?? []
+            playlists[i].songIds = songIds
+            playlists[i].NumberOfSongs = songIds.count
         }
 
         return playlists
-    }
-    
-    func fetchPlaylistCount(for playlistId: String) async -> Int {
-        return await fetchPlaylistSongs(playlistId: playlistId).count
     }
     
     func fetchPlaylistSongs(playlistId: String) async -> [Song] {
@@ -92,7 +104,7 @@ class PlaylistsService {
             path: "Playlists/\(playlistId)/Items",
             httpBody: [:]
         )
-        LibraryService.shared.adjustPlaylistSongCount(id: playlistId, by: songIds.count)
+        LibraryService.shared.addSongIds(songIds, toPlaylist: playlistId)
     }
     
     func removeSongsFromPlaylist(songIds: [String], playlistId: String) async throws {
@@ -103,7 +115,7 @@ class PlaylistsService {
             path: "Playlists/\(playlistId)/Items",
             httpBody: [:]
         )
-        LibraryService.shared.adjustPlaylistSongCount(id: playlistId, by: -songIds.count)
+        LibraryService.shared.removeSongIds(songIds, fromPlaylist: playlistId)
     }
     
     func generateInstantMix(playlistId: String) async -> [Song] {

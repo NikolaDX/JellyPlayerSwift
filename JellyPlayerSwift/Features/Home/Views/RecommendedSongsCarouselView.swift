@@ -17,6 +17,7 @@ struct RecommendedSongsCarouselView: View {
     @State private var songToAdd: Song? = nil
     @State private var songToRemove: Song? = nil
     @State private var showingRemoveDownloadAlert: Bool = false
+    @State private var songDestination: PlayerDestination?
     
     private let rows = [
         GridItem(.fixed(60), spacing: 12),
@@ -106,6 +107,8 @@ struct RecommendedSongsCarouselView: View {
                                     }
                                 }
                                 .accessibilityHint("Create mix based on this song")
+
+                                SongNavigationButtons(song: song) { songDestination = $0 }
                             }
                         }
                     }
@@ -127,6 +130,7 @@ struct RecommendedSongsCarouselView: View {
         .sheet(isPresented: $showingAddToPlaylist) {
             AddSongToPlaylistView(songToAdd!)
         }
+        .songDestination($songDestination)
         .alert("Remove download", isPresented: $showingRemoveDownloadAlert, presenting: songToRemove) { song in
             Button("Remove", role: .destructive) {
                 downloadService.removeDownload(song)

@@ -16,6 +16,7 @@ struct Playlist: Codable, Equatable {
     var Name: String
     let DateCreated: String
     var NumberOfSongs: Int?
+    var songIds: [String]?
     
     init(Id: String, Name: String, DateCreated: String) {
         self.Id = Id

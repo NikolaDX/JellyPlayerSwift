@@ -181,12 +181,61 @@ final class LibraryService {
         playlists.removeAll(where: { $0.Id == playlistId })
     }
     
-    func adjustPlaylistSongCount(id: String, by delta: Int) {
-        guard let index = playlists.firstIndex(where: { $0.Id == id }) else { return }
-        playlists[index].NumberOfSongs = (playlists[index].NumberOfSongs ?? 0) + delta
+    func playlistSongs(for playlistId: String) -> [Song]? {
+        guard let songIds = playlists.first(where: { $0.Id == playlistId })?.songIds,
+              !songIds.isEmpty else { return nil }
+        let songsById = Dictionary(songs.map { ($0.Id, $0) }, uniquingKeysWith: { first, _ in first })
+        let resolved = songIds.compactMap { songsById[$0] }
+        return resolved.count == songIds.count ? resolved : nil
+    }
+
+    func setPlaylistSongIds(_ songIds: [String], for playlistId: String) {
+        updatePlaylist(playlistId) { $0.songIds = songIds }
+    }
+
+    func addSongIds(_ songIds: [String], toPlaylist playlistId: String) {
+        updatePlaylist(playlistId) { playlist in
+            if let existing = playlist.songIds {
+                playlist.songIds = existing + songIds
+            } else {
+                playlist.NumberOfSongs = (playlist.NumberOfSongs ?? 0) + songIds.count
+            }
+        }
+    }
+
+    func removeSongIds(_ songIds: [String], fromPlaylist playlistId: String) {
+        let removed = Set(songIds)
+        updatePlaylist(playlistId) { playlist in
+            if let existing = playlist.songIds {
+                playlist.songIds = existing.filter { !removed.contains($0) }
+            } else {
+                playlist.NumberOfSongs = max((playlist.NumberOfSongs ?? 0) - songIds.count, 0)
+            }
+        }
+    }
+
+    private func updatePlaylist(_ playlistId: String, _ change: (inout Playlist) -> Void) {
+        guard let index = playlists.firstIndex(where: { $0.Id == playlistId }) else { return }
+        change(&playlists[index])
+        if let songIds = playlists[index].songIds {
+            playlists[index].NumberOfSongs = songIds.count
+        }
+        saveCache(playlists, name: "playlists")
     }
     
     // MARK: - SONGS
+
+    func album(for song: Song) -> Album? {
+        guard let albumId = song.AlbumId else { return nil }
+        return album(id: albumId)
+    }
+
+    func artists(for song: Song) -> [Artist] {
+        let knownArtists = artists + (album(for: song)?.AlbumArtists ?? [])
+        return song.Artists.compactMap { name in
+            knownArtists.first { $0.Name == name }
+        }
+    }
     
     func isFavorite(songId: String) -> Bool {
         songs.first(where: { $0.Id == songId })?.UserData.IsFavorite ?? false
